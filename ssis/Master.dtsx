@@ -1,0 +1,354 @@
+﻿<?xml version="1.0"?>
+<DTS:Executable xmlns:DTS="www.microsoft.com/SqlServer/Dts"
+  DTS:refId="Package"
+  DTS:CreationDate="12/23/2026 3:32:50 PM"
+  DTS:CreationName="Microsoft.Package"
+  DTS:CreatorComputerName=""
+  DTS:CreatorName="DataWarehousePlatform Demo"
+  DTS:DTSID="{9A67F42D-A5B8-40DA-AB31-F49A4CF5F031}"
+  DTS:ExecutableType="Microsoft.Package"
+  DTS:LastModifiedProductVersion="17.0.1016.0"
+  DTS:LocaleID="1033"
+  DTS:ObjectName="Master"
+  DTS:PackageType="5"
+  DTS:ProtectionLevel="0"
+  DTS:VersionBuild="12"
+  DTS:VersionGUID="{D35732B0-9806-4BD7-97E0-96099871CB5D}">
+  <DTS:Property
+    DTS:Name="PackageFormatVersion">8</DTS:Property>
+  <DTS:ConnectionManagers>
+    <DTS:ConnectionManager
+      DTS:refId="Package.ConnectionManagers[ETL_CONTROL]"
+      DTS:CreationName="OLEDB"
+      DTS:DTSID="{73314D10-779B-41B4-8BDD-EEB0EAA71BA2}"
+      DTS:ObjectName="ETL_CONTROL">
+      <DTS:PropertyExpression
+        DTS:Name="ConnectionString">@[$Package::ControlDbConnectionString]</DTS:PropertyExpression>
+      <DTS:ObjectData>
+        <DTS:ConnectionManager
+          DTS:ConnectRetryCount="1"
+          DTS:ConnectRetryInterval="5"
+          DTS:ConnectionString="Data Source=.;Initial Catalog=ETL_CONTROL;Provider=MSOLEDBSQL;Integrated Security=SSPI;Trust Server Certificate=True;" />
+      </DTS:ObjectData>
+    </DTS:ConnectionManager>
+  </DTS:ConnectionManagers>
+  <DTS:PackageParameters>
+    <DTS:PackageParameter
+      DTS:CreationName=""
+      DTS:DataType="8"
+      DTS:DTSID="{492E38A1-B6E0-4D05-AB29-5D2E0B52BD5E}"
+      DTS:ObjectName="ControlDbConnectionString"
+      DTS:Required="True">
+      <DTS:Property
+        DTS:DataType="8"
+        DTS:Name="ParameterValue">Provider=MSOLEDBSQL;Data Source=.;Initial Catalog=ETL_CONTROL;Integrated Security=SSPI;Trust Server Certificate=True;</DTS:Property>
+    </DTS:PackageParameter>
+  </DTS:PackageParameters>
+  <DTS:Variables>
+    <DTS:Variable
+      DTS:CreationName=""
+      DTS:DTSID="{F58A3F4A-8E2D-4F8B-9B9B-D242198C882A}"
+      DTS:EvaluateAsExpression="True"
+      DTS:Expression="@[User::HasFailedLog]"
+      DTS:IncludeInDebugDump="2345"
+      DTS:Namespace="User"
+      DTS:ObjectName="COMPLETED_WITH_ERRORS"
+      DTS:ReadOnly="True">
+      <DTS:VariableValue
+        DTS:DataType="11">0</DTS:VariableValue>
+    </DTS:Variable>
+    <DTS:Variable
+      DTS:CreationName=""
+      DTS:DTSID="{16A101E7-88E4-4B93-B4FA-E85676CC3986}"
+      DTS:IncludeInDebugDump="6789"
+      DTS:Namespace="User"
+      DTS:ObjectName="HasFailedLog">
+      <DTS:VariableValue
+        DTS:DataType="11">0</DTS:VariableValue>
+    </DTS:Variable>
+    <DTS:Variable
+      DTS:CreationName=""
+      DTS:DTSID="{80D179CB-0279-41DA-A8D2-E72F8C0DF7F0}"
+      DTS:IncludeInDebugDump="6789"
+      DTS:Namespace="User"
+      DTS:ObjectName="IngestionRows">
+      <DTS:VariableValue
+        DTS:DataSubType="ManagedSerializable"
+        DTS:DataType="13">
+        <SOAP-ENV:Envelope xmlns:clr="http://schemas.microsoft.com/soap/encoding/clr/1.0" xmlns:SOAP-ENC="http://schemas.xmlsoap.org/soap/encoding/" xmlns:SOAP-ENV="http://schemas.xmlsoap.org/soap/envelope/" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+          SOAP-ENV:encodingStyle="http://schemas.xmlsoap.org/soap/encoding/">
+          <SOAP-ENV:Body>
+            <xsd:anyType
+              id="ref-1"></xsd:anyType>
+          </SOAP-ENV:Body>
+        </SOAP-ENV:Envelope>
+      </DTS:VariableValue>
+    </DTS:Variable>
+    <DTS:Variable
+      DTS:CreationName=""
+      DTS:DTSID="{E8E75C76-F733-47D9-8E1B-E8F3844A49DA}"
+      DTS:EvaluateAsExpression="True"
+      DTS:Expression="@[System::ExecutionInstanceGUID]"
+      DTS:IncludeInDebugDump="2345"
+      DTS:Namespace="User"
+      DTS:ObjectName="MasterRunId"
+      DTS:ReadOnly="True">
+      <DTS:VariableValue
+        DTS:DataType="8">{44105B1F-A8F5-486B-899E-7293B214A7F9}</DTS:VariableValue>
+    </DTS:Variable>
+    <DTS:Variable
+      DTS:CreationName=""
+      DTS:DTSID="{D7D78D8B-9343-4276-8DD5-54A7F2B26B0E}"
+      DTS:IncludeInDebugDump="2345"
+      DTS:Namespace="User"
+      DTS:ObjectName="SourceDatabase">
+      <DTS:VariableValue
+        DTS:DataType="8"
+        xml:space="preserve"></DTS:VariableValue>
+    </DTS:Variable>
+    <DTS:Variable
+      DTS:CreationName=""
+      DTS:DTSID="{3ECF7846-F9B5-4162-8AA1-24C86ED713E1}"
+      DTS:IncludeInDebugDump="2345"
+      DTS:Namespace="User"
+      DTS:ObjectName="SourceSchema">
+      <DTS:VariableValue
+        DTS:DataType="8"
+        xml:space="preserve"></DTS:VariableValue>
+    </DTS:Variable>
+    <DTS:Variable
+      DTS:CreationName=""
+      DTS:DTSID="{4D6CFBA5-BA06-4729-AF9F-131BD786A8A6}"
+      DTS:IncludeInDebugDump="2345"
+      DTS:Namespace="User"
+      DTS:ObjectName="SourceTable">
+      <DTS:VariableValue
+        DTS:DataType="8"
+        xml:space="preserve"></DTS:VariableValue>
+    </DTS:Variable>
+  </DTS:Variables>
+  <DTS:Executables>
+    <DTS:Executable
+      DTS:refId="Package\MAIN"
+      DTS:CreationName="STOCK:SEQUENCE"
+      DTS:Description="Sequence Container"
+      DTS:DTSID="{550F6A56-3A26-4ABC-946B-C11F71FCA16B}"
+      DTS:ExecutableType="STOCK:SEQUENCE"
+      DTS:LocaleID="-1"
+      DTS:ObjectName="MAIN">
+      <DTS:Variables />
+      <DTS:Executables>
+        <DTS:Executable
+          DTS:refId="Package\MAIN\For each enabled configuration"
+          DTS:CreationName="STOCK:FOREACHLOOP"
+          DTS:DTSID="{63FF5FB3-9AE9-408C-ADAF-2BD0E018D06A}"
+          DTS:ExecutableType="STOCK:FOREACHLOOP"
+          DTS:LocaleID="1033"
+          DTS:ObjectName="For each enabled configuration">
+          <DTS:ForEachEnumerator
+            DTS:CreationName="Microsoft.ForEachADOEnumerator"
+            DTS:DTSID="{D3F65118-185A-4704-A2D5-293E46FD24D6}"
+            DTS:ObjectName="Foreach ADO Enumerator">
+            <DTS:ObjectData>
+              <FEEADO
+                EnumType="EnumerateRowsInFirstTable"
+                VarName="User::IngestionRows" />
+            </DTS:ObjectData>
+          </DTS:ForEachEnumerator>
+          <DTS:Variables />
+          <DTS:Executables>
+            <DTS:Executable
+              DTS:refId="Package\MAIN\For each enabled configuration\sp_Run_ETL_Ingestion"
+              DTS:CreationName="Microsoft.ExecuteSQLTask"
+              DTS:DTSID="{C8825129-8DC4-4732-89C6-57CCF76F2E0E}"
+              DTS:ExecutableType="Microsoft.ExecuteSQLTask"
+              DTS:ForceExecutionResult="0"
+              DTS:LocaleID="1033"
+              DTS:ObjectName="sp_Run_ETL_Ingestion"
+              DTS:TaskContact="Execute SQL Task; Microsoft Corporation; SQL Server; 16"
+              DTS:ThreadHint="0">
+              <DTS:Variables />
+              <DTS:ObjectData>
+                <SQLTask:SqlTaskData
+                  SQLTask:Connection="{73314D10-779B-41B4-8BDD-EEB0EAA71BA2}"
+                  SQLTask:BypassPrepare="False"
+                  SQLTask:SqlStatementSource="EXEC dbo.sp_Run_ETL_Ingestion ?, ?, ?, ?;" xmlns:SQLTask="www.microsoft.com/sqlserver/dts/tasks/sqltask">
+                  <SQLTask:ParameterBinding
+                    SQLTask:ParameterName="0"
+                    SQLTask:DtsVariableName="User::SourceDatabase"
+                    SQLTask:ParameterDirection="Input"
+                    SQLTask:DataType="129"
+                    SQLTask:ParameterSize="150" />
+                  <SQLTask:ParameterBinding
+                    SQLTask:ParameterName="1"
+                    SQLTask:DtsVariableName="User::SourceSchema"
+                    SQLTask:ParameterDirection="Input"
+                    SQLTask:DataType="129"
+                    SQLTask:ParameterSize="10" />
+                  <SQLTask:ParameterBinding
+                    SQLTask:ParameterName="2"
+                    SQLTask:DtsVariableName="User::SourceTable"
+                    SQLTask:ParameterDirection="Input"
+                    SQLTask:DataType="129"
+                    SQLTask:ParameterSize="150" />
+                  <SQLTask:ParameterBinding
+                    SQLTask:ParameterName="3"
+                    SQLTask:DtsVariableName="User::MasterRunId"
+                    SQLTask:ParameterDirection="Input"
+                    SQLTask:DataType="129"
+                    SQLTask:ParameterSize="36" />
+                </SQLTask:SqlTaskData>
+              </DTS:ObjectData>
+            </DTS:Executable>
+          </DTS:Executables>
+          <DTS:ForEachVariableMappings>
+            <DTS:ForEachVariableMapping
+              DTS:CreationName=""
+              DTS:DTSID="{0E41D57E-4AB4-4271-817D-CCCB9E955BA1}"
+              DTS:ObjectName="Map source database"
+              DTS:ValueIndex="0"
+              DTS:VariableName="User::SourceDatabase" />
+            <DTS:ForEachVariableMapping
+              DTS:CreationName=""
+              DTS:DTSID="{105E4404-5DE6-456E-BDE5-6BA885C15CC6}"
+              DTS:ObjectName="Map source schema"
+              DTS:ValueIndex="1"
+              DTS:VariableName="User::SourceSchema" />
+            <DTS:ForEachVariableMapping
+              DTS:CreationName=""
+              DTS:DTSID="{2AC15BD2-9A3D-49DB-A59C-60A3B31D3015}"
+              DTS:ObjectName="Map source table"
+              DTS:ValueIndex="2"
+              DTS:VariableName="User::SourceTable" />
+          </DTS:ForEachVariableMappings>
+        </DTS:Executable>
+        <DTS:Executable
+          DTS:refId="Package\MAIN\Read failed ingestion status"
+          DTS:CreationName="Microsoft.ExecuteSQLTask"
+          DTS:DTSID="{71D07D0B-49CC-496D-B54C-00E84D3FD912}"
+          DTS:ExecutableType="Microsoft.ExecuteSQLTask"
+          DTS:LocaleID="1033"
+          DTS:ObjectName="Read failed ingestion status"
+          DTS:TaskContact="Execute SQL Task; Microsoft Corporation; SQL Server; 16"
+          DTS:ThreadHint="0">
+          <DTS:Variables />
+          <DTS:ObjectData>
+            <SQLTask:SqlTaskData
+              SQLTask:Connection="{73314D10-779B-41B4-8BDD-EEB0EAA71BA2}"
+              SQLTask:BypassPrepare="False"
+              SQLTask:SqlStatementSource="SELECT CONVERT(bit, CASE WHEN EXISTS (SELECT 1 FROM dbo.ETL_INGESTION_LOG WHERE MASTER_RUN_ID = ? AND STATUS = 'FAILED') THEN 1 ELSE 0 END);"
+              SQLTask:ResultType="ResultSetType_SingleRow" xmlns:SQLTask="www.microsoft.com/sqlserver/dts/tasks/sqltask">
+              <SQLTask:ParameterBinding
+                SQLTask:ParameterName="0"
+                SQLTask:DtsVariableName="User::MasterRunId"
+                SQLTask:ParameterDirection="Input"
+                SQLTask:DataType="129"
+                SQLTask:ParameterSize="36" />
+              <SQLTask:ResultBinding
+                SQLTask:ResultName="0"
+                SQLTask:DtsVariableName="User::HasFailedLog" />
+            </SQLTask:SqlTaskData>
+          </DTS:ObjectData>
+        </DTS:Executable>
+        <DTS:Executable
+          DTS:refId="Package\MAIN\Load enabled ingestion configurations"
+          DTS:CreationName="Microsoft.ExecuteSQLTask"
+          DTS:DTSID="{B80C94D0-6395-4A69-AAB3-834F8832B7F9}"
+          DTS:ExecutableType="Microsoft.ExecuteSQLTask"
+          DTS:LocaleID="1033"
+          DTS:ObjectName="Load enabled ingestion configurations"
+          DTS:TaskContact="Execute SQL Task; Microsoft Corporation; SQL Server; 16"
+          DTS:ThreadHint="0">
+          <DTS:Variables />
+          <DTS:ObjectData>
+            <SQLTask:SqlTaskData
+              SQLTask:Connection="{73314D10-779B-41B4-8BDD-EEB0EAA71BA2}"
+              SQLTask:BypassPrepare="False"
+              SQLTask:SqlStatementSource="SELECT SOURCE_DATABASE, SOURCE_SCHEMA, SOURCE_TABLE FROM dbo.ETL_INGESTION_CONFIG WHERE IS_ENABLED = 1 ORDER BY EXECUTION_ORDER, RECID;"
+              SQLTask:ResultType="ResultSetType_Rowset" xmlns:SQLTask="www.microsoft.com/sqlserver/dts/tasks/sqltask">
+              <SQLTask:ResultBinding
+                SQLTask:ResultName="0"
+                SQLTask:DtsVariableName="User::IngestionRows" />
+            </SQLTask:SqlTaskData>
+          </DTS:ObjectData>
+        </DTS:Executable>
+      </DTS:Executables>
+      <DTS:PrecedenceConstraints>
+        <DTS:PrecedenceConstraint
+          DTS:refId="Package\MAIN.PrecedenceConstraints[Load configurations]"
+          DTS:CreationName=""
+          DTS:DTSID="{A0831655-3F53-4666-B9CF-436DE3A0517C}"
+          DTS:From="Package\MAIN\Load enabled ingestion configurations"
+          DTS:ObjectName="Load configurations"
+          DTS:To="Package\MAIN\For each enabled configuration" />
+        <DTS:PrecedenceConstraint
+          DTS:refId="Package\MAIN.PrecedenceConstraints[Read failed ingestion status]"
+          DTS:CreationName=""
+          DTS:DTSID="{8DFCB5F0-75E8-4D4C-B5D7-B4870BE1B7E9}"
+          DTS:From="Package\MAIN\For each enabled configuration"
+          DTS:ObjectName="Read failed ingestion status"
+          DTS:To="Package\MAIN\Read failed ingestion status" />
+      </DTS:PrecedenceConstraints>
+    </DTS:Executable>
+  </DTS:Executables>
+  <DTS:DesignTimeProperties><![CDATA[<?xml version="1.0"?>
+<!--This CDATA section contains the layout information of the package. The section includes information such as (x,y) coordinates, width, and height.-->
+<!--If you manually edit this section and make a mistake, you can delete it. -->
+<!--The package will still be able to load normally but the previous layout information will be lost and the designer will automatically re-arrange the elements on the design surface.-->
+<Objects
+  Version="8">
+  <!--Each node below will contain properties that do not affect runtime behavior.-->
+  <Package
+    design-time-name="Package">
+    <LayoutInfo>
+      <GraphLayout
+        Capacity="8" xmlns="clr-namespace:Microsoft.SqlServer.IntegrationServices.Designer.Model.Serialization;assembly=Microsoft.SqlServer.IntegrationServices.Graph" xmlns:mssgle="clr-namespace:Microsoft.SqlServer.Graph.LayoutEngine;assembly=Microsoft.SqlServer.Graph" xmlns:assembly="http://schemas.microsoft.com/winfx/2006/xaml">
+        <NodeLayout
+          Size="186.4,41.6"
+          Id="Package\MAIN\For each enabled configuration\sp_Run_ETL_Ingestion"
+          TopLeft="6.21428571580617,29.9705882138446" />
+        <ContainerLayout
+          HeaderHeight="43"
+          IsExpanded="True"
+          PanelSize="197.6,127.2"
+          Size="197.6,170.4"
+          Id="Package\MAIN\For each enabled configuration"
+          TopLeft="35.1,107.1" />
+        <NodeLayout
+          Size="256.8,41.6"
+          Id="Package\MAIN\Load enabled ingestion configurations"
+          TopLeft="5.5,5.50000000000007" />
+        <EdgeLayout
+          Id="Package\MAIN.PrecedenceConstraints[Load configurations]"
+          TopLeft="133.9,47.1000000000001">
+          <EdgeLayout.Curve>
+            <mssgle:Curve
+              StartConnector="{assembly:Null}"
+              EndConnector="0,60.0000000000001"
+              Start="0,0"
+              End="0,52.5000000000001">
+              <mssgle:Curve.Segments>
+                <mssgle:SegmentCollection
+                  Capacity="5">
+                  <mssgle:LineSegment
+                    End="0,52.5000000000001" />
+                </mssgle:SegmentCollection>
+              </mssgle:Curve.Segments>
+            </mssgle:Curve>
+          </EdgeLayout.Curve>
+          <EdgeLayout.Labels>
+            <EdgeLabelCollection />
+          </EdgeLayout.Labels>
+        </EdgeLayout>
+        <ContainerLayout
+          HeaderHeight="43"
+          IsExpanded="True"
+          PanelSize="268,332.8"
+          Size="268,376"
+          Id="Package\MAIN"
+          TopLeft="191.607143265024,32.7264706058307" />
+      </GraphLayout>
+    </LayoutInfo>
+  </Package>
+</Objects>]]></DTS:DesignTimeProperties>
+</DTS:Executable>
