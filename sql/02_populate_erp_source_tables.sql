@@ -1,19 +1,20 @@
+-- Popola ERP_SOURCE con un nuovo lotto di dati casuali a ogni esecuzione.
+-- Funziona anche con tabelle vuote e non modifica o cancella i dati esistenti.
 USE ERP_SOURCE;
 GO
 
--- Genera nuovi flussi ERP sintetici collegati alle anagrafiche esistenti.
--- Ogni chiamata crea un lotto nuovo; non modifica né cancella dati esistenti.
-CREATE OR ALTER PROCEDURE dbo.sp_Generate_Random_Retail_Transactions
-    @NUMBER_OF_FLOWS INT = 100,
-    @FROM_DATE DATE = '2026-01-01',
-    @TO_DATE DATE = '2026-12-01'
-AS
 BEGIN
+    -- Modificare questi valori per scegliere il numero di flussi e le date degli ordini.
+    DECLARE
+        @NUMBER_OF_FLOWS INT = 100,
+        @FROM_DATE DATE = '2026-01-01',
+        @TO_DATE DATE = '2026-12-01';
+
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
 
     -- 1. Verifica gli input prima di iniziare la transazione.
-    IF @NUMBER_OF_FLOWS < 1 OR @NUMBER_OF_FLOWS > 10000
+    IF @NUMBER_OF_FLOWS IS NULL OR @NUMBER_OF_FLOWS < 1 OR @NUMBER_OF_FLOWS > 10000
         THROW 52001, N'Il numero di flussi deve essere compreso tra 1 e 10000.', 1;
 
     IF @FROM_DATE IS NULL OR @TO_DATE IS NULL OR @FROM_DATE > @TO_DATE
@@ -38,43 +39,102 @@ BEGIN
 
     SET @BATCH_TOKEN = LEFT(REPLACE(CONVERT(VARCHAR(36), @BATCH_ID), '-', ''), 16);
 
-    -- 2. Usa esclusivamente anagrafiche attive e non cancellate.
-    IF NOT EXISTS
-    (
-        SELECT 1
-        FROM dbo.VENDOR
-        WHERE IS_ACTIVE = 1 AND IS_DELETED = 0
-    )
-        THROW 52004, N'Non esistono fornitori attivi da usare per la generazione.', 1;
-
-    IF NOT EXISTS
-    (
-        SELECT 1
-        FROM dbo.CUSTOMER
-        WHERE IS_ACTIVE = 1 AND IS_DELETED = 0
-    )
-        THROW 52005, N'Non esistono clienti attivi da usare per la generazione.', 1;
-
-    IF
-    (
-        SELECT COUNT_BIG(*)
-        FROM dbo.PRODUCT
-        WHERE IS_ACTIVE = 1 AND IS_DELETED = 0
-    ) < 3
-        THROW 52006, N'Servono almeno tre prodotti attivi per creare le righe dei documenti.', 1;
-
-    IF NOT EXISTS
-    (
-        SELECT 1
-        FROM dbo.STORE AS S
-        INNER JOIN dbo.WAREHOUSE AS W ON W.STORE_CODE = S.STORE_CODE
-        WHERE S.IS_ACTIVE = 1 AND S.IS_DELETED = 0
-          AND W.IS_ACTIVE = 1 AND W.IS_DELETED = 0
-    )
-        THROW 52007, N'Non esistono coppie punto vendita-magazzino attive da usare.', 1;
-
     BEGIN TRY
         BEGIN TRANSACTION;
+
+        -- 2. Crea anagrafiche sintetiche solo quando quelle attive non bastano.
+        -- Le nuove chiavi contengono il token del lotto e non sovrascrivono dati esistenti.
+        CREATE TABLE #MASTER_NUMBERS (N INT NOT NULL PRIMARY KEY);
+        INSERT #MASTER_NUMBERS (N)
+        VALUES (1), (2), (3), (4), (5), (6), (7), (8), (9), (10);
+
+        -- Se mancano fornitori attivi, ne crea cinque per il lotto iniziale.
+        IF NOT EXISTS (SELECT 1 FROM dbo.VENDOR WHERE IS_ACTIVE = 1 AND IS_DELETED = 0)
+        BEGIN
+            INSERT dbo.VENDOR
+            (
+                VENDOR_CODE, VENDOR_DESCRIPTION, COUNTRY_CODE, CITY_DESCRIPTION,
+                IS_ACTIVE, CREATED_BY, CREATED_AT, MODIFIED_BY, MODIFIED_AT
+            )
+            SELECT
+                'V' + @BATCH_TOKEN + '-' + RIGHT('00' + CONVERT(VARCHAR(2), N), 2),
+                'Demo Vendor ' + CONVERT(VARCHAR(2), N), 'ITA',
+                CASE WHEN CHECKSUM(NEWID()) % 2 = 0 THEN 'Milan' ELSE 'Bologna' END,
+                1, 'DEMO_RANDOM_GENERATOR', @AUDIT_AT, 'DEMO_RANDOM_GENERATOR', @AUDIT_AT
+            FROM #MASTER_NUMBERS
+            WHERE N <= 5;
+        END;
+
+        -- Se mancano clienti attivi, ne crea dieci.
+        IF NOT EXISTS (SELECT 1 FROM dbo.CUSTOMER WHERE IS_ACTIVE = 1 AND IS_DELETED = 0)
+        BEGIN
+            INSERT dbo.CUSTOMER
+            (
+                CUSTOMER_CODE, CUSTOMER_DESCRIPTION, CUSTOMER_TYPE, COUNTRY_CODE, CITY_DESCRIPTION,
+                IS_ACTIVE, CREATED_BY, CREATED_AT, MODIFIED_BY, MODIFIED_AT
+            )
+            SELECT
+                'C' + @BATCH_TOKEN + '-' + RIGHT('00' + CONVERT(VARCHAR(2), N), 2),
+                'Demo Customer ' + CONVERT(VARCHAR(2), N),
+                CASE WHEN CHECKSUM(NEWID()) % 2 = 0 THEN 'BUSINESS' ELSE 'INDIVIDUAL' END,
+                'ITA', CASE WHEN CHECKSUM(NEWID()) % 2 = 0 THEN 'Milan' ELSE 'Bologna' END,
+                1, 'DEMO_RANDOM_GENERATOR', @AUDIT_AT, 'DEMO_RANDOM_GENERATOR', @AUDIT_AT
+            FROM #MASTER_NUMBERS;
+        END;
+
+        -- Servono almeno tre prodotti distinti; se non bastano ne aggiunge dieci.
+        IF (SELECT COUNT_BIG(*) FROM dbo.PRODUCT WHERE IS_ACTIVE = 1 AND IS_DELETED = 0) < 3
+        BEGIN
+            INSERT dbo.PRODUCT
+            (
+                PRODUCT_CODE, PRODUCT_DESCRIPTION, BRAND_DESCRIPTION, UNIT_OF_MEASURE_CODE,
+                IS_ACTIVE, CREATED_BY, CREATED_AT, MODIFIED_BY, MODIFIED_AT
+            )
+            SELECT
+                'P' + @BATCH_TOKEN + '-' + RIGHT('00' + CONVERT(VARCHAR(2), N), 2),
+                'Demo Product ' + CONVERT(VARCHAR(2), N),
+                CASE WHEN CHECKSUM(NEWID()) % 2 = 0 THEN 'Northstar' ELSE 'Blue River' END,
+                'EA', 1, 'DEMO_RANDOM_GENERATOR', @AUDIT_AT, 'DEMO_RANDOM_GENERATOR', @AUDIT_AT
+            FROM #MASTER_NUMBERS;
+        END;
+
+        -- Se non esiste una coppia attiva, crea cinque punti vendita con magazzino.
+        IF NOT EXISTS
+        (
+            SELECT 1
+            FROM dbo.STORE AS S
+            INNER JOIN dbo.WAREHOUSE AS W ON W.STORE_CODE = S.STORE_CODE
+            WHERE S.IS_ACTIVE = 1 AND S.IS_DELETED = 0
+              AND W.IS_ACTIVE = 1 AND W.IS_DELETED = 0
+        )
+        BEGIN
+            INSERT dbo.STORE
+            (
+                STORE_CODE, STORE_DESCRIPTION, COUNTRY_CODE, CITY_DESCRIPTION, OPEN_DATE,
+                IS_ACTIVE, CREATED_BY, CREATED_AT, MODIFIED_BY, MODIFIED_AT
+            )
+            SELECT
+                'S' + @BATCH_TOKEN + '-' + RIGHT('00' + CONVERT(VARCHAR(2), N), 2),
+                'Demo Store ' + CONVERT(VARCHAR(2), N), 'ITA',
+                CASE WHEN CHECKSUM(NEWID()) % 2 = 0 THEN 'Milan' ELSE 'Bologna' END,
+                CONVERT(DATETIME, @FROM_DATE),
+                1, 'DEMO_RANDOM_GENERATOR', @AUDIT_AT, 'DEMO_RANDOM_GENERATOR', @AUDIT_AT
+            FROM #MASTER_NUMBERS
+            WHERE N <= 5;
+
+            INSERT dbo.WAREHOUSE
+            (
+                WAREHOUSE_CODE, WAREHOUSE_DESCRIPTION, STORE_CODE,
+                IS_ACTIVE, CREATED_BY, CREATED_AT, MODIFIED_BY, MODIFIED_AT
+            )
+            SELECT
+                'W' + @BATCH_TOKEN + '-' + RIGHT('00' + CONVERT(VARCHAR(2), N), 2),
+                'Demo Warehouse ' + CONVERT(VARCHAR(2), N),
+                'S' + @BATCH_TOKEN + '-' + RIGHT('00' + CONVERT(VARCHAR(2), N), 2),
+                1, 'DEMO_RANDOM_GENERATOR', @AUDIT_AT, 'DEMO_RANDOM_GENERATOR', @AUDIT_AT
+            FROM #MASTER_NUMBERS
+            WHERE N <= 5;
+        END;
 
         -- 3. Materializza i flussi e le chiavi documento una sola volta.
         -- Le date commerciali sono ordinate: ordine acquisto, ricevimento,
@@ -518,19 +578,40 @@ BEGIN
         FROM #FLOWS AS F
         INNER JOIN #FLOW_LINES AS L ON L.FLOW_NUMBER = F.FLOW_NUMBER;
 
+        -- I conteggi derivano dai flussi e dalle righe effettivamente generati.
+        -- Carichi e spedizioni hanno una testata per flusso; gli altri quattro
+        -- documenti hanno una testata solo se il flusso contiene almeno una riga.
+        DECLARE
+            @FLOWS_GENERATED INT,
+            @FLOWS_WITH_LINES INT,
+            @GENERATED_LINE_ITEMS INT;
+
+        SELECT @FLOWS_GENERATED = COUNT(*) FROM #FLOWS;
+        SELECT
+            @FLOWS_WITH_LINES = COUNT(DISTINCT FLOW_NUMBER),
+            @GENERATED_LINE_ITEMS = COUNT(*)
+        FROM #FLOW_LINES;
+
+        -- Libera le tabelle temporanee per consentire un nuovo lancio nella stessa sessione.
+        DROP TABLE #RANDOM_LINE_VALUES;
+        DROP TABLE #FLOW_LINES;
+        DROP TABLE #FLOWS;
+        DROP TABLE #MASTER_NUMBERS;
+
         COMMIT TRANSACTION;
 
         -- Restituisce l'identificativo del lotto per rintracciare i documenti
         -- generati nei numeri documento e nei log di ingestion.
         SELECT
             @BATCH_ID AS BATCH_ID,
-            @NUMBER_OF_FLOWS AS FLOWS_GENERATED,
-            @NUMBER_OF_FLOWS * 6 AS DOCUMENT_HEADERS_GENERATED,
-            @NUMBER_OF_FLOWS * 18 AS DOCUMENT_LINES_GENERATED,
-            @NUMBER_OF_FLOWS * 6 AS INVENTORY_MOVEMENTS_GENERATED,
+            @FLOWS_GENERATED AS FLOWS_GENERATED,
+            @FLOWS_GENERATED * 2 + @FLOWS_WITH_LINES * 4 AS DOCUMENT_HEADERS_GENERATED,
+            @GENERATED_LINE_ITEMS * 6 AS DOCUMENT_LINES_GENERATED,
+            @GENERATED_LINE_ITEMS * 2 AS INVENTORY_MOVEMENTS_GENERATED,
             @AUDIT_AT AS GENERATED_AT_UTC;
     END TRY
     BEGIN CATCH
+        -- Annulla l'intero lotto, incluse le eventuali anagrafiche create.
         IF XACT_STATE() <> 0
             ROLLBACK TRANSACTION;
 

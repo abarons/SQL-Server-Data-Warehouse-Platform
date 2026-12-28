@@ -1,6 +1,9 @@
-USE ETL_CONTROL;
+-- Popola le configurazioni per i caricamenti Stage e DWH.
+-- Eseguire dopo la creazione delle tabelle di controllo, viste Stage e tabelle DWH.
+USE BI_CONTROL;
 GO
 
+-- Elenco delle tabelle ERP, delle chiavi business e dell'ordine di caricamento Stage.
 DECLARE @TABLES TABLE
 (
     SOURCE_TABLE VARCHAR(150) NOT NULL,
@@ -29,7 +32,8 @@ VALUES
     ('SALES_INVOICE_LINE', 'SALES_INVOICE_NUMBER|LINE_NUMBER', 17),
     ('PRODUCT_LEDGER_ENTRY', 'MOVEMENT_NUMBER', 18);
 
-INSERT dbo.ETL_INGESTION_CONFIG
+-- Inserisce solo le configurazioni Stage non ancora presenti.
+INSERT dbo.ETL_STAGE_CONFIG
 (
     SOURCE_DATABASE, SOURCE_SCHEMA, SOURCE_TABLE,
     TARGET_DATABASE, TARGET_SCHEMA, TARGET_TABLE,
@@ -38,8 +42,9 @@ INSERT dbo.ETL_INGESTION_CONFIG
 )
 SELECT
     'ERP_SOURCE', 'dbo', T.SOURCE_TABLE,
-    'ERP_LANDING', 'dbo', T.SOURCE_TABLE,
+    'BI_L0_STAGE', 'stg', T.SOURCE_TABLE,
     1, T.EXECUTION_ORDER, T.PRIMARY_KEY_COLUMNS, 'MODIFIED_AT',
+    -- La lettura incrementale è inclusiva rispetto al limite calcolato dal worker.
     'SELECT * FROM [ERP_SOURCE].[dbo].' + QUOTENAME(T.SOURCE_TABLE)
         + ' WHERE (@WATERMARK_FROM IS NULL OR [MODIFIED_AT] >= @WATERMARK_FROM)',
     'NOT_RUN', 'DEMO_SETUP', GETUTCDATE(), 'DEMO_SETUP', GETUTCDATE()
@@ -47,9 +52,33 @@ FROM @TABLES AS T
 WHERE NOT EXISTS
 (
     SELECT 1
-    FROM dbo.ETL_INGESTION_CONFIG AS C
+    FROM dbo.ETL_STAGE_CONFIG AS C
     WHERE C.SOURCE_DATABASE = 'ERP_SOURCE'
       AND C.SOURCE_SCHEMA = 'dbo'
       AND C.SOURCE_TABLE = T.SOURCE_TABLE
 );
+GO
+
+-- Configura prima le dimensioni FULL, poi la fact incrementale.
+-- Questi inserimenti sono destinati alla configurazione iniziale.
+INSERT dbo.ETL_DWH_CONFIG
+(
+    SOURCE_DATABASE, SOURCE_SCHEMA, SOURCE_TABLE,
+    TARGET_DATABASE, TARGET_SCHEMA, TARGET_TABLE,
+    EXECUTION_ORDER, LOAD_TYPE, PRIMARY_KEY_COLUMNS, WATERMARK_COLUMN, QUERY,
+    CREATED_BY, CREATED_AT, MODIFIED_BY, MODIFIED_AT
+)
+VALUES
+    ('BI_L0_STAGE', 'stg', 'vwDimProduct', 'BI_L1_DWH', 'dbo', 'DimProduct',
+     1, 'FULL', 'ProductKey', NULL,
+     'SELECT * FROM BI_L0_STAGE.stg.vwDimProduct',
+     'DEMO_SETUP', GETUTCDATE(), 'DEMO_SETUP', GETUTCDATE()),
+    ('BI_L0_STAGE', 'stg', 'vwDimClient', 'BI_L1_DWH', 'dbo', 'DimClient',
+     2, 'FULL', 'ClientKey', NULL,
+     'SELECT * FROM BI_L0_STAGE.stg.vwDimClient',
+     'DEMO_SETUP', GETUTCDATE(), 'DEMO_SETUP', GETUTCDATE()),
+    ('BI_L0_STAGE', 'stg', 'vwFactSalesInvoice', 'BI_L1_DWH', 'dbo', 'FactSalesInvoice',
+     3, 'INCREMENTAL', 'SalesInvoiceNumber|SalesInvoiceLineNumber', 'SourceModifiedAt',
+     'SELECT * FROM BI_L0_STAGE.stg.vwFactSalesInvoice WHERE (@WATERMARK_FROM IS NULL OR SourceModifiedAt >= @WATERMARK_FROM)',
+     'DEMO_SETUP', GETUTCDATE(), 'DEMO_SETUP', GETUTCDATE());
 GO

@@ -1,7 +1,7 @@
 USE master;
 GO
 
--- Questo script documenta in italiano gli oggetti creati dagli script 00-08.
+-- Questo script documenta in italiano gli oggetti ERP, Stage e Control previsti.
 -- Le descrizioni sono registrate come MS_Description e possono essere aggiornate
 -- rieseguendo lo script dopo una modifica del modello.
 
@@ -34,8 +34,16 @@ VALUES
     ('ERP', 'SALES_INVOICE_HEADER', N'Testate delle fatture attive associate alle spedizioni.'),
     ('ERP', 'SALES_INVOICE_LINE', N'Righe economiche delle fatture attive.'),
     ('ERP', 'PRODUCT_LEDGER_ENTRY', N'Movimenti di carico e scarico delle giacenze per prodotto e magazzino.'),
-    ('CONTROL', 'ETL_INGESTION_CONFIG', N'Configurazione delle tabelle sorgente, destinazioni, chiavi e watermark dell''ingestion.'),
-    ('CONTROL', 'ETL_INGESTION_LOG', N'Esito, tempi, watermark, conteggi ed errori dei singoli tentativi SSIS.');
+    ('CONTROL', 'ETL_STAGE_CONFIG', N'Configurazione delle tabelle sorgente, destinazioni, chiavi e watermark dell''ingestion.'),
+    ('CONTROL', 'ETL_STAGE_LOG', N'Esito, tempi, watermark, conteggi ed errori dei singoli tentativi SSIS.');
+
+IF OBJECT_ID('BI_CONTROL.dbo.ETL_DWH_CONFIG', 'U') IS NOT NULL
+    INSERT #TABLE_DESCRIPTIONS (DATABASE_SCOPE, TABLE_NAME, DESCRIPTION)
+    VALUES ('CONTROL', 'ETL_DWH_CONFIG', N'Configurazione dei caricamenti full e incrementali del data warehouse.');
+
+IF OBJECT_ID('BI_CONTROL.dbo.ETL_DWH_LOG', 'U') IS NOT NULL
+    INSERT #TABLE_DESCRIPTIONS (DATABASE_SCOPE, TABLE_NAME, DESCRIPTION)
+    VALUES ('CONTROL', 'ETL_DWH_LOG', N'Esito, tempi, watermark, conteggi ed errori dei caricamenti del data warehouse.');
 
 -- Descrizioni delle viste di integrazione presenti nel database Landing.
 CREATE TABLE #VIEW_DESCRIPTIONS
@@ -113,6 +121,7 @@ CREATE TABLE #COLUMN_DESCRIPTIONS
 INSERT #COLUMN_DESCRIPTIONS (COLUMN_NAME, DESCRIPTION)
 VALUES
     ('RECID', N'Identificatore tecnico progressivo del record; non rappresenta la chiave business.'),
+    ('LOAD_TYPE', N'Modalità del caricamento DWH: FULL o INCREMENTAL.'),
     ('CREATED_BY', N'Utente o processo che ha creato il record.'),
     ('CREATED_AT', N'Data e ora di creazione del record.'),
     ('MODIFIED_BY', N'Utente o processo che ha effettuato l''ultima modifica.'),
@@ -191,12 +200,12 @@ VALUES
     ('WATERMARK', N'Data e ora UTC di avvio dell''ultima ingestion completata con successo per la tabella.'),
     ('QUERY', N'SELECT sorgente configurata; deve restituire le colonne target e usare @WATERMARK_FROM.'),
     ('STATUS', N'Stato della configurazione o del tentativo: NOT_RUN, RUNNING, COMPLETED o FAILED.'),
-    ('LAST_MASTER_RUN_ID', N'Identificativo del run Master SSIS più recente associato alla configurazione.'),
+    ('LAST_SSIS_RUN_ID', N'Identificativo del run Master SSIS più recente associato alla configurazione.'),
     ('LAST_STARTED_AT', N'Data e ora UTC di avvio dell''ultimo tentativo della configurazione.'),
     ('LAST_ENDED_AT', N'Data e ora UTC di conclusione dell''ultimo tentativo della configurazione.'),
     ('LAST_SUCCESSFUL_AT', N'Data e ora UTC dell''ultimo completamento riuscito.'),
     ('LAST_ERROR_MESSAGE', N'Messaggio dell''ultimo errore registrato per la configurazione.'),
-    ('MASTER_RUN_ID', N'Identificativo condiviso dal run Master SSIS e dai relativi worker.'),
+    ('SSIS_RUN_ID', N'Identificativo condiviso dal run Master SSIS e dai relativi worker.'),
     ('STARTED_AT', N'Data e ora UTC di avvio del singolo tentativo di ingestion.'),
     ('ENDED_AT', N'Data e ora UTC di conclusione del singolo tentativo di ingestion.'),
     ('WATERMARK_FROM', N'Limite temporale iniziale usato dalla SELECT sorgente del tentativo.'),
@@ -218,20 +227,7 @@ VALUES
     ('@SOURCE_DATABASE', N'Database che contiene la tabella sorgente configurata.'),
     ('@SOURCE_SCHEMA', N'Schema che contiene la tabella sorgente configurata.'),
     ('@SOURCE_TABLE', N'Tabella sorgente identificata nella configurazione ETL.'),
-    ('@MASTER_RUN_ID', N'Identificativo condiviso dal run Master SSIS corrente.');
-    
--- Descrizioni dei parametri del generatore di flussi casuali.
-CREATE TABLE #GENERATOR_PARAMETER_DESCRIPTIONS
-(
-    PARAMETER_NAME SYSNAME NOT NULL PRIMARY KEY,
-    DESCRIPTION NVARCHAR(1000) NOT NULL
-);
-
-INSERT #GENERATOR_PARAMETER_DESCRIPTIONS (PARAMETER_NAME, DESCRIPTION)
-VALUES
-    ('@NUMBER_OF_FLOWS', N'Numero di flussi completi di acquisto e vendita da generare; valore ammesso da 1 a 10000.'),
-    ('@FROM_DATE', N'Prima data possibile per gli ordini di acquisto generati.'),
-    ('@TO_DATE', N'Ultima data possibile per gli ordini di acquisto generati; gli eventi successivi si estendono dopo questa data.');
+    ('@SSIS_RUN_ID', N'Identificativo condiviso dal run Master SSIS corrente.');
     
 -- 4. Coda unica delle proprietà da aggiungere o aggiornare.
 CREATE TABLE #PROPERTY_QUEUE
@@ -254,55 +250,57 @@ INSERT #PROPERTY_QUEUE
 VALUES
     ('ERP_SOURCE', NULL, NULL, NULL, NULL, NULL, NULL,
         N'Database operativo della demo: contiene il modello ERP retail e i dati sintetici di origine.'),
-    ('ERP_LANDING', NULL, NULL, NULL, NULL, NULL, NULL,
+    ('BI_L0_STAGE', NULL, NULL, NULL, NULL, NULL, NULL,
         N'Database Landing della demo: replica le tabelle ERP e riceve i dati estratti da SSIS.'),
-    ('ETL_CONTROL', NULL, NULL, NULL, NULL, NULL, NULL,
+    ('BI_CONTROL', NULL, NULL, NULL, NULL, NULL, NULL,
         N'Database di controllo ETL: conserva configurazioni, watermark e log dei caricamenti SSIS.'),
     ('ERP_SOURCE', 'SCHEMA', 'dbo', NULL, NULL, NULL, NULL,
         N'Schema che ospita le tabelle del sistema ERP sintetico.'),
-    ('ERP_LANDING', 'SCHEMA', 'dbo', NULL, NULL, NULL, NULL,
+    ('BI_L0_STAGE', 'SCHEMA', 'stg', NULL, NULL, NULL, NULL,
         N'Schema che ospita la replica Landing delle tabelle ERP.'),
-    ('ETL_CONTROL', 'SCHEMA', 'dbo', NULL, NULL, NULL, NULL,
+    ('BI_CONTROL', 'SCHEMA', 'dbo', NULL, NULL, NULL, NULL,
         N'Schema che ospita configurazioni, log e stored procedure di controllo ETL.');
 
--- Le stesse definizioni ERP vengono applicate sia alla sorgente sia alla Landing.
+-- Le stesse definizioni ERP sono applicate a dbo nella sorgente e a stg nello Stage.
 INSERT #PROPERTY_QUEUE
 (
     DATABASE_NAME, LEVEL0_TYPE, LEVEL0_NAME,
     LEVEL1_TYPE, LEVEL1_NAME, LEVEL2_TYPE, LEVEL2_NAME, DESCRIPTION
 )
 SELECT
-    D.DATABASE_NAME, 'SCHEMA', 'dbo', 'TABLE', T.TABLE_NAME, NULL, NULL, T.DESCRIPTION
+    D.DATABASE_NAME, 'SCHEMA', D.SCHEMA_NAME, 'TABLE', T.TABLE_NAME, NULL, NULL, T.DESCRIPTION
 FROM #TABLE_DESCRIPTIONS AS T
 CROSS JOIN
 (
-    VALUES ('ERP_SOURCE', 'ERP'), ('ERP_LANDING', 'ERP'), ('ETL_CONTROL', 'CONTROL')
-) AS D(DATABASE_NAME, DATABASE_SCOPE)
+    VALUES ('ERP_SOURCE', 'ERP', 'dbo'), ('BI_L0_STAGE', 'ERP', 'stg'), ('BI_CONTROL', 'CONTROL', 'dbo')
+) AS D(DATABASE_NAME, DATABASE_SCOPE, SCHEMA_NAME)
 WHERE T.DATABASE_SCOPE = D.DATABASE_SCOPE;
 
--- 5. Aggiunge una descrizione italiana a ogni colonna effettivamente creata.
+-- 5. Aggiunge le descrizioni delle colonne negli schemi previsti per ogni database.
 DECLARE @DATABASES TABLE
 (
     DATABASE_NAME SYSNAME NOT NULL PRIMARY KEY,
-    DATABASE_SCOPE VARCHAR(10) NOT NULL
+    DATABASE_SCOPE VARCHAR(10) NOT NULL,
+    SCHEMA_NAME SYSNAME NOT NULL
 );
 
-INSERT @DATABASES (DATABASE_NAME, DATABASE_SCOPE)
-VALUES ('ERP_SOURCE', 'ERP'), ('ERP_LANDING', 'ERP'), ('ETL_CONTROL', 'CONTROL');
+INSERT @DATABASES (DATABASE_NAME, DATABASE_SCOPE, SCHEMA_NAME)
+VALUES ('ERP_SOURCE', 'ERP', 'dbo'), ('BI_L0_STAGE', 'ERP', 'stg'), ('BI_CONTROL', 'CONTROL', 'dbo');
 
 DECLARE
     @DATABASE_NAME SYSNAME,
     @DATABASE_SCOPE VARCHAR(10),
+    @SCHEMA_NAME SYSNAME,
     @METADATA_SQL NVARCHAR(MAX),
     @MISSING_TABLE_COUNT BIGINT,
     @MISSING_COLUMN_COUNT BIGINT;
 
 DECLARE DATABASES CURSOR LOCAL FAST_FORWARD FOR
-    SELECT DATABASE_NAME, DATABASE_SCOPE
+    SELECT DATABASE_NAME, DATABASE_SCOPE, SCHEMA_NAME
     FROM @DATABASES;
 
 OPEN DATABASES;
-FETCH NEXT FROM DATABASES INTO @DATABASE_NAME, @DATABASE_SCOPE;
+FETCH NEXT FROM DATABASES INTO @DATABASE_NAME, @DATABASE_SCOPE, @SCHEMA_NAME;
 
 WHILE @@FETCH_STATUS = 0
 BEGIN
@@ -325,7 +323,7 @@ BEGIN
            AND TD.TABLE_NAME = T.name
         INNER JOIN #COLUMN_DESCRIPTIONS AS D
             ON D.COLUMN_NAME = C.name
-        WHERE S.name = N''dbo'';
+        WHERE S.name = @SCHEMA_NAME;
 
         SELECT @MISSING_COLUMN_COUNT = COUNT_BIG(*)
         FROM ' + QUOTENAME(@DATABASE_NAME) + N'.sys.tables AS T
@@ -338,7 +336,7 @@ BEGIN
            AND TD.TABLE_NAME = T.name
         LEFT JOIN #COLUMN_DESCRIPTIONS AS D
             ON D.COLUMN_NAME = C.name
-        WHERE S.name = N''dbo''
+        WHERE S.name = @SCHEMA_NAME
           AND D.COLUMN_NAME IS NULL;';
 
     SET @METADATA_SQL += N'
@@ -349,22 +347,24 @@ BEGIN
         LEFT JOIN #TABLE_DESCRIPTIONS AS TD
             ON TD.DATABASE_SCOPE = @DATABASE_SCOPE
            AND TD.TABLE_NAME = T.name
-        WHERE S.name = N''dbo''
+        WHERE S.name = @SCHEMA_NAME
           AND TD.TABLE_NAME IS NULL;';
 
     EXEC sys.sp_executesql
         @METADATA_SQL,
         N'@DATABASE_NAME SYSNAME,
           @DATABASE_SCOPE VARCHAR(10),
+          @SCHEMA_NAME SYSNAME,
           @MISSING_TABLE_COUNT BIGINT OUTPUT,
           @MISSING_COLUMN_COUNT BIGINT OUTPUT',
         @DATABASE_NAME = @DATABASE_NAME,
         @DATABASE_SCOPE = @DATABASE_SCOPE,
+        @SCHEMA_NAME = @SCHEMA_NAME,
         @MISSING_TABLE_COUNT = @MISSING_TABLE_COUNT OUTPUT,
         @MISSING_COLUMN_COUNT = @MISSING_COLUMN_COUNT OUTPUT;
 
     IF @MISSING_TABLE_COUNT > 0
-        THROW 51000, N'Manca una descrizione italiana per una o più tabelle dbo.', 1;
+        THROW 51000, N'Manca una descrizione italiana per una o più tabelle dello schema configurato.', 1;
 
     IF @MISSING_COLUMN_COUNT > 0
         THROW 51001, N'Manca una descrizione italiana per una o più colonne.', 1;
@@ -413,13 +413,14 @@ BEGIN
               AND IC.index_id = KC.unique_index_id
               AND IC.key_ordinal > 0
         ) AS K
-        WHERE S.name = N''dbo''
+        WHERE S.name = @SCHEMA_NAME
           AND O.type IN (''PK'', ''UQ'', ''D'', ''C'');';
 
     EXEC sys.sp_executesql
         @METADATA_SQL,
-        N'@DATABASE_NAME SYSNAME',
-        @DATABASE_NAME = @DATABASE_NAME;
+        N'@DATABASE_NAME SYSNAME, @SCHEMA_NAME SYSNAME',
+        @DATABASE_NAME = @DATABASE_NAME,
+        @SCHEMA_NAME = @SCHEMA_NAME;
 
     -- Documenta anche gli indici, inclusi quelli creati a supporto dei vincoli.
     SET @METADATA_SQL = N'
@@ -453,17 +454,18 @@ BEGIN
             WHERE IC.object_id = I.object_id
               AND IC.index_id = I.index_id
         ) AS COLUMN_LIST
-        WHERE S.name = N''dbo''
+        WHERE S.name = @SCHEMA_NAME
           AND I.index_id > 0
           AND I.name IS NOT NULL
           AND I.is_hypothetical = 0;';
 
     EXEC sys.sp_executesql
         @METADATA_SQL,
-        N'@DATABASE_NAME SYSNAME',
-        @DATABASE_NAME = @DATABASE_NAME;
+        N'@DATABASE_NAME SYSNAME, @SCHEMA_NAME SYSNAME',
+        @DATABASE_NAME = @DATABASE_NAME,
+        @SCHEMA_NAME = @SCHEMA_NAME;
 
-    FETCH NEXT FROM DATABASES INTO @DATABASE_NAME, @DATABASE_SCOPE;
+    FETCH NEXT FROM DATABASES INTO @DATABASE_NAME, @DATABASE_SCOPE, @SCHEMA_NAME;
 END;
 
 CLOSE DATABASES;
@@ -475,11 +477,12 @@ DECLARE @MISSING_VIEW_COLUMN_COUNT BIGINT;
 
 SELECT @MISSING_VIEW_COUNT = COUNT_BIG(*)
 FROM #VIEW_DESCRIPTIONS AS D
-LEFT JOIN ERP_LANDING.sys.views AS V
+LEFT JOIN BI_L0_STAGE.sys.views AS V
     ON V.name = D.VIEW_NAME
-LEFT JOIN ERP_LANDING.sys.schemas AS S
+   AND V.schema_id = (SELECT schema_id FROM BI_L0_STAGE.sys.schemas WHERE name = 'stg')
+LEFT JOIN BI_L0_STAGE.sys.schemas AS S
     ON S.schema_id = V.schema_id
-   AND S.name = 'dbo'
+   AND S.name = 'stg'
 WHERE V.object_id IS NULL
    OR S.schema_id IS NULL;
 
@@ -487,29 +490,29 @@ IF @MISSING_VIEW_COUNT > 0
     THROW 51004, N'Manca una o più viste Landing previste dal dizionario delle descrizioni.', 1;
 
 SELECT @MISSING_VIEW_COUNT = COUNT_BIG(*)
-FROM ERP_LANDING.sys.views AS V
-INNER JOIN ERP_LANDING.sys.schemas AS S
+FROM BI_L0_STAGE.sys.views AS V
+INNER JOIN BI_L0_STAGE.sys.schemas AS S
     ON S.schema_id = V.schema_id
 LEFT JOIN #VIEW_DESCRIPTIONS AS D
     ON D.VIEW_NAME = V.name
-WHERE S.name = 'dbo'
+WHERE S.name = 'stg'
   AND D.VIEW_NAME IS NULL;
 
 IF @MISSING_VIEW_COUNT > 0
-    THROW 51005, N'Manca una descrizione italiana per una o più viste dbo di ERP_LANDING.', 1;
+    THROW 51005, N'Manca una descrizione italiana per una o più viste stg di BI_L0_STAGE.', 1;
 
 SELECT @MISSING_VIEW_COLUMN_COUNT = COUNT_BIG(*)
-FROM ERP_LANDING.sys.views AS V
-INNER JOIN ERP_LANDING.sys.schemas AS S
+FROM BI_L0_STAGE.sys.views AS V
+INNER JOIN BI_L0_STAGE.sys.schemas AS S
     ON S.schema_id = V.schema_id
-INNER JOIN ERP_LANDING.sys.columns AS C
+INNER JOIN BI_L0_STAGE.sys.columns AS C
     ON C.object_id = V.object_id
 INNER JOIN #VIEW_DESCRIPTIONS AS VD
     ON VD.VIEW_NAME = V.name
 LEFT JOIN #VIEW_COLUMN_DESCRIPTIONS AS CD
     ON CD.VIEW_NAME = V.name
    AND CD.COLUMN_NAME = C.name
-WHERE S.name = 'dbo'
+WHERE S.name = 'stg'
   AND CD.COLUMN_NAME IS NULL;
 
 IF @MISSING_VIEW_COLUMN_COUNT > 0
@@ -517,12 +520,13 @@ IF @MISSING_VIEW_COLUMN_COUNT > 0
 
 SELECT @MISSING_VIEW_COLUMN_COUNT = COUNT_BIG(*)
 FROM #VIEW_COLUMN_DESCRIPTIONS AS CD
-LEFT JOIN ERP_LANDING.sys.views AS V
+LEFT JOIN BI_L0_STAGE.sys.views AS V
     ON V.name = CD.VIEW_NAME
-LEFT JOIN ERP_LANDING.sys.schemas AS S
+   AND V.schema_id = (SELECT schema_id FROM BI_L0_STAGE.sys.schemas WHERE name = 'stg')
+LEFT JOIN BI_L0_STAGE.sys.schemas AS S
     ON S.schema_id = V.schema_id
-   AND S.name = 'dbo'
-LEFT JOIN ERP_LANDING.sys.columns AS C
+   AND S.name = 'stg'
+LEFT JOIN BI_L0_STAGE.sys.columns AS C
     ON C.object_id = V.object_id
    AND C.name = CD.COLUMN_NAME
 WHERE V.object_id IS NULL
@@ -538,13 +542,13 @@ INSERT #PROPERTY_QUEUE
     LEVEL1_TYPE, LEVEL1_NAME, LEVEL2_TYPE, LEVEL2_NAME, DESCRIPTION
 )
 SELECT
-    'ERP_LANDING', 'SCHEMA', S.name, 'VIEW', V.name, NULL, NULL, D.DESCRIPTION
+    'BI_L0_STAGE', 'SCHEMA', S.name, 'VIEW', V.name, NULL, NULL, D.DESCRIPTION
 FROM #VIEW_DESCRIPTIONS AS D
-INNER JOIN ERP_LANDING.sys.views AS V
+INNER JOIN BI_L0_STAGE.sys.views AS V
     ON V.name = D.VIEW_NAME
-INNER JOIN ERP_LANDING.sys.schemas AS S
+INNER JOIN BI_L0_STAGE.sys.schemas AS S
     ON S.schema_id = V.schema_id
-   AND S.name = 'dbo';
+   AND S.name = 'stg';
 
 INSERT #PROPERTY_QUEUE
 (
@@ -552,15 +556,15 @@ INSERT #PROPERTY_QUEUE
     LEVEL1_TYPE, LEVEL1_NAME, LEVEL2_TYPE, LEVEL2_NAME, DESCRIPTION
 )
 SELECT
-    'ERP_LANDING', 'SCHEMA', S.name, 'VIEW', V.name,
+    'BI_L0_STAGE', 'SCHEMA', S.name, 'VIEW', V.name,
     'COLUMN', C.name, D.DESCRIPTION
 FROM #VIEW_COLUMN_DESCRIPTIONS AS D
-INNER JOIN ERP_LANDING.sys.views AS V
+INNER JOIN BI_L0_STAGE.sys.views AS V
     ON V.name = D.VIEW_NAME
-INNER JOIN ERP_LANDING.sys.schemas AS S
+INNER JOIN BI_L0_STAGE.sys.schemas AS S
     ON S.schema_id = V.schema_id
-   AND S.name = 'dbo'
-INNER JOIN ERP_LANDING.sys.columns AS C
+   AND S.name = 'stg'
+INNER JOIN BI_L0_STAGE.sys.columns AS C
     ON C.object_id = V.object_id
    AND C.name = D.COLUMN_NAME;
 
@@ -572,7 +576,7 @@ INSERT #PROPERTY_QUEUE
 )
 VALUES
 (
-    'ETL_CONTROL', 'SCHEMA', 'dbo', 'PROCEDURE', 'sp_Run_ETL_Ingestion',
+    'BI_CONTROL', 'SCHEMA', 'dbo', 'PROCEDURE', 'sp_Run_ETL_Stage',
     NULL, NULL,
     N'Esegue il MERGE incrementale di una tabella configurata, registra l''esito e aggiorna il watermark solo in caso di successo.'
 );
@@ -583,60 +587,25 @@ INSERT #PROPERTY_QUEUE
     LEVEL1_TYPE, LEVEL1_NAME, LEVEL2_TYPE, LEVEL2_NAME, DESCRIPTION
 )
 SELECT
-    'ETL_CONTROL', 'SCHEMA', 'dbo', 'PROCEDURE', 'sp_Run_ETL_Ingestion',
+    'BI_CONTROL', 'SCHEMA', 'dbo', 'PROCEDURE', 'sp_Run_ETL_Stage',
     'PARAMETER', P.PARAMETER_NAME, P.DESCRIPTION
 FROM #PARAMETER_DESCRIPTIONS AS P;
 
-INSERT #PROPERTY_QUEUE
-(
-    DATABASE_NAME, LEVEL0_TYPE, LEVEL0_NAME,
-    LEVEL1_TYPE, LEVEL1_NAME, LEVEL2_TYPE, LEVEL2_NAME, DESCRIPTION
-)
-VALUES
-(
-    'ERP_SOURCE', 'SCHEMA', 'dbo', 'PROCEDURE', 'sp_Generate_Random_Retail_Transactions',
-    NULL, NULL,
-    N'Genera un nuovo lotto casuale di flussi ERP retail collegati, con documenti di acquisto, vendita, fatture e movimenti di magazzino coerenti.'
-);
-
-INSERT #PROPERTY_QUEUE
-(
-    DATABASE_NAME, LEVEL0_TYPE, LEVEL0_NAME,
-    LEVEL1_TYPE, LEVEL1_NAME, LEVEL2_TYPE, LEVEL2_NAME, DESCRIPTION
-)
-SELECT
-    'ERP_SOURCE', 'SCHEMA', 'dbo', 'PROCEDURE', 'sp_Generate_Random_Retail_Transactions',
-    'PARAMETER', P.PARAMETER_NAME, P.DESCRIPTION
-FROM #GENERATOR_PARAMETER_DESCRIPTIONS AS P;
-
--- 9. Verifica che il dizionario descriva tutti i parametri delle procedure.
+-- 9. Verifica che il dizionario descriva tutti i parametri della procedura Stage.
 DECLARE @MISSING_PARAMETER_COUNT BIGINT;
 
 SELECT @MISSING_PARAMETER_COUNT = COUNT_BIG(*)
-FROM ETL_CONTROL.sys.parameters AS P
-INNER JOIN ETL_CONTROL.sys.objects AS O ON O.object_id = P.object_id
-INNER JOIN ETL_CONTROL.sys.schemas AS S ON S.schema_id = O.schema_id
+FROM BI_CONTROL.sys.parameters AS P
+INNER JOIN BI_CONTROL.sys.objects AS O ON O.object_id = P.object_id
+INNER JOIN BI_CONTROL.sys.schemas AS S ON S.schema_id = O.schema_id
 LEFT JOIN #PARAMETER_DESCRIPTIONS AS D ON D.PARAMETER_NAME = P.name
 WHERE S.name = 'dbo'
-  AND O.name = 'sp_Run_ETL_Ingestion'
+  AND O.name = 'sp_Run_ETL_Stage'
   AND P.parameter_id > 0
   AND D.PARAMETER_NAME IS NULL;
 
 IF @MISSING_PARAMETER_COUNT > 0
     THROW 51002, N'Manca una descrizione italiana per uno o più parametri della procedura.', 1;
-
-SELECT @MISSING_PARAMETER_COUNT = COUNT_BIG(*)
-FROM ERP_SOURCE.sys.parameters AS P
-INNER JOIN ERP_SOURCE.sys.objects AS O ON O.object_id = P.object_id
-INNER JOIN ERP_SOURCE.sys.schemas AS S ON S.schema_id = O.schema_id
-LEFT JOIN #GENERATOR_PARAMETER_DESCRIPTIONS AS D ON D.PARAMETER_NAME = P.name
-WHERE S.name = 'dbo'
-  AND O.name = 'sp_Generate_Random_Retail_Transactions'
-  AND P.parameter_id > 0
-  AND D.PARAMETER_NAME IS NULL;
-
-IF @MISSING_PARAMETER_COUNT > 0
-    THROW 51003, N'Manca una descrizione italiana per uno o più parametri del generatore casuale.', 1;
 
 -- 10. Inserisce le proprietà mancanti e aggiorna quelle già presenti.
 DECLARE

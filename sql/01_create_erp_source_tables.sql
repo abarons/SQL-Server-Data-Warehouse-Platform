@@ -1,6 +1,10 @@
+-- Crea il modello ERP sintetico nel database sorgente.
+-- Le chiavi business identificano i record; RECID è un identificativo tecnico.
+-- Le relazioni tra documenti non sono vincolate da foreign key.
 USE ERP_SOURCE;
 GO
 
+-- Anagrafica dei fornitori.
 CREATE TABLE dbo.VENDOR
 (
     RECID INT IDENTITY(1,1) NOT NULL,
@@ -24,6 +28,7 @@ CREATE TABLE dbo.VENDOR
 );
 GO
 
+-- Anagrafica dei clienti.
 CREATE TABLE dbo.CUSTOMER
 (
     RECID INT IDENTITY(1,1) NOT NULL,
@@ -45,6 +50,7 @@ CREATE TABLE dbo.CUSTOMER
 );
 GO
 
+-- Catalogo dei prodotti.
 CREATE TABLE dbo.PRODUCT
 (
     RECID INT IDENTITY(1,1) NOT NULL,
@@ -65,6 +71,7 @@ CREATE TABLE dbo.PRODUCT
 );
 GO
 
+-- Punti vendita.
 CREATE TABLE dbo.STORE
 (
     RECID INT IDENTITY(1,1) NOT NULL,
@@ -86,6 +93,7 @@ CREATE TABLE dbo.STORE
 );
 GO
 
+-- Magazzini associati ai punti vendita.
 CREATE TABLE dbo.WAREHOUSE
 (
     RECID INT IDENTITY(1,1) NOT NULL,
@@ -106,6 +114,7 @@ CREATE TABLE dbo.WAREHOUSE
 );
 GO
 
+-- Testate degli ordini di acquisto e relativi totali.
 CREATE TABLE dbo.PURCHASE_ORDER_HEADER
 (
     RECID INT IDENTITY(1,1) NOT NULL,
@@ -131,6 +140,7 @@ CREATE TABLE dbo.PURCHASE_ORDER_HEADER
 );
 GO
 
+-- Righe prodotto degli ordini di acquisto.
 CREATE TABLE dbo.PURCHASE_ORDER_LINE
 (
     RECID INT IDENTITY(1,1) NOT NULL,
@@ -157,6 +167,7 @@ CREATE TABLE dbo.PURCHASE_ORDER_LINE
 );
 GO
 
+-- Testate dei carichi collegati agli ordini di acquisto.
 CREATE TABLE dbo.PURCHASE_LOAD_HEADER
 (
     RECID INT IDENTITY(1,1) NOT NULL,
@@ -179,6 +190,7 @@ CREATE TABLE dbo.PURCHASE_LOAD_HEADER
 );
 GO
 
+-- Righe e quantità ricevute nei carichi di acquisto.
 CREATE TABLE dbo.PURCHASE_LOAD_LINE
 (
     RECID INT IDENTITY(1,1) NOT NULL,
@@ -203,6 +215,7 @@ CREATE TABLE dbo.PURCHASE_LOAD_LINE
 );
 GO
 
+-- Testate delle fatture passive.
 CREATE TABLE dbo.PURCHASE_INVOICE_HEADER
 (
     RECID INT IDENTITY(1,1) NOT NULL,
@@ -229,6 +242,7 @@ CREATE TABLE dbo.PURCHASE_INVOICE_HEADER
 );
 GO
 
+-- Righe economiche delle fatture passive.
 CREATE TABLE dbo.PURCHASE_INVOICE_LINE
 (
     RECID INT IDENTITY(1,1) NOT NULL,
@@ -259,6 +273,7 @@ CREATE TABLE dbo.PURCHASE_INVOICE_LINE
 );
 GO
 
+-- Testate degli ordini di vendita e relativi totali.
 CREATE TABLE dbo.SALES_ORDER_HEADER
 (
     RECID INT IDENTITY(1,1) NOT NULL,
@@ -285,6 +300,7 @@ CREATE TABLE dbo.SALES_ORDER_HEADER
 );
 GO
 
+-- Righe prodotto degli ordini di vendita.
 CREATE TABLE dbo.SALES_ORDER_LINE
 (
     RECID INT IDENTITY(1,1) NOT NULL,
@@ -311,6 +327,7 @@ CREATE TABLE dbo.SALES_ORDER_LINE
 );
 GO
 
+-- Testate delle spedizioni collegate agli ordini di vendita.
 CREATE TABLE dbo.SALES_SHIPMENT_HEADER
 (
     RECID INT IDENTITY(1,1) NOT NULL,
@@ -334,6 +351,7 @@ CREATE TABLE dbo.SALES_SHIPMENT_HEADER
 );
 GO
 
+-- Righe e quantità spedite ai clienti.
 CREATE TABLE dbo.SALES_SHIPMENT_LINE
 (
     RECID INT IDENTITY(1,1) NOT NULL,
@@ -358,6 +376,7 @@ CREATE TABLE dbo.SALES_SHIPMENT_LINE
 );
 GO
 
+-- Testate delle fatture attive.
 CREATE TABLE dbo.SALES_INVOICE_HEADER
 (
     RECID INT IDENTITY(1,1) NOT NULL,
@@ -384,6 +403,7 @@ CREATE TABLE dbo.SALES_INVOICE_HEADER
 );
 GO
 
+-- Righe economiche delle fatture attive.
 CREATE TABLE dbo.SALES_INVOICE_LINE
 (
     RECID INT IDENTITY(1,1) NOT NULL,
@@ -414,6 +434,7 @@ CREATE TABLE dbo.SALES_INVOICE_LINE
 );
 GO
 
+-- Movimenti di magazzino: quantità positive per carichi e negative per scarichi.
 CREATE TABLE dbo.PRODUCT_LEDGER_ENTRY
 (
     RECID INT IDENTITY(1,1) NOT NULL,

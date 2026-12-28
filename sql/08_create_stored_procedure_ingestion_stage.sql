@@ -1,13 +1,14 @@
-USE ETL_CONTROL;
+-- Installa il worker per le configurazioni Stage richiamate dal pacchetto SSIS.
+USE BI_CONTROL;
 GO
 
 -- Esegue il caricamento di una singola tabella configurata: legge la SELECT,
 -- applica un MERGE sulla Landing e aggiorna watermark ed esito del tentativo.
-CREATE OR ALTER PROCEDURE dbo.sp_Run_ETL_Ingestion
+CREATE OR ALTER PROCEDURE dbo.sp_Run_ETL_Stage
     @SOURCE_DATABASE VARCHAR(150),
     @SOURCE_SCHEMA VARCHAR(10),
     @SOURCE_TABLE VARCHAR(150),
-    @MASTER_RUN_ID UNIQUEIDENTIFIER
+    @SSIS_RUN_ID UNIQUEIDENTIFIER
 AS
 BEGIN
     SET NOCOUNT ON;
@@ -17,14 +18,19 @@ BEGIN
         @TARGET_DATABASE VARCHAR(150),
         @TARGET_SCHEMA VARCHAR(10),
         @TARGET_TABLE VARCHAR(150),
+        @CONFIG_RECID INT,
         @PRIMARY_KEY_COLUMNS VARCHAR(500),
         @WATERMARK_COLUMN VARCHAR(150),
         @QUERY VARCHAR(MAX),
         @CURRENT_WATERMARK DATETIME,
         @WATERMARK_FROM DATETIME,
         @WATERMARK_TO DATETIME,
-        @STARTED_AT DATETIME = GETUTCDATE(),
+        @STARTED_AT DATETIME,
         @ENDED_AT DATETIME,
+        @LOG_STARTED_AT DATETIME,
+        @LOG_RECID INT,
+        @LOCK_RESOURCE NVARCHAR(255),
+        @LOCK_RESULT INT,
         @TARGET_COLUMNS NVARCHAR(MAX),
         @SOURCE_COLUMNS NVARCHAR(MAX),
         @UPDATE_COLUMNS NVARCHAR(MAX),
@@ -40,14 +46,14 @@ BEGIN
     -- 1. Recupera la configurazione della tabella richiesta da SSIS.
     -- QUERY contiene la SELECT sorgente; PRIMARY_KEY_COLUMNS guida il match.
     SELECT
+        @CONFIG_RECID = RECID,
         @TARGET_DATABASE = TARGET_DATABASE,
         @TARGET_SCHEMA = TARGET_SCHEMA,
         @TARGET_TABLE = TARGET_TABLE,
         @PRIMARY_KEY_COLUMNS = PRIMARY_KEY_COLUMNS,
         @WATERMARK_COLUMN = WATERMARK_COLUMN,
-        @QUERY = QUERY,
-        @CURRENT_WATERMARK = WATERMARK
-    FROM dbo.ETL_INGESTION_CONFIG
+        @QUERY = QUERY
+    FROM dbo.ETL_STAGE_CONFIG
     WHERE SOURCE_DATABASE = @SOURCE_DATABASE
       AND SOURCE_SCHEMA = @SOURCE_SCHEMA
       AND SOURCE_TABLE = @SOURCE_TABLE;
@@ -56,39 +62,79 @@ BEGIN
     IF @TARGET_DATABASE IS NULL
         THROW 50001, N'Non esiste una configurazione ETL per la tabella sorgente richiesta.', 1;
 
-    -- 2. Rilegge dal giorno precedente al watermark salvato per includere
-    -- eventuali modifiche con timestamp uguale o prossimo al confine.
-    SET @WATERMARK_FROM =
-        CASE WHEN @CURRENT_WATERMARK IS NULL THEN NULL
-             ELSE DATEADD(DAY, -1, CONVERT(DATETIME, CONVERT(DATE, @CURRENT_WATERMARK)))
-        END;
+    -- 2. Il lock di sessione identifica la configurazione, non l'intera procedura:
+    -- configurazioni diverse possono essere elaborate contemporaneamente.
+    SET @LOCK_RESOURCE = CONCAT(N'ETL_STAGE:', @CONFIG_RECID);
+    EXEC @LOCK_RESULT = sys.sp_getapplock
+        @Resource = @LOCK_RESOURCE, @LockMode = 'Exclusive',
+        @LockOwner = 'Session', @LockTimeout = 0;
 
-    -- 3. Registra l'avvio del tentativo e rende visibile lo stato RUNNING.
-    INSERT dbo.ETL_INGESTION_LOG
-    (
-        MASTER_RUN_ID, SOURCE_DATABASE, SOURCE_SCHEMA, SOURCE_TABLE,
-        TARGET_DATABASE, TARGET_SCHEMA, TARGET_TABLE, STATUS, STARTED_AT,
-        WATERMARK_FROM
-    )
-    VALUES
-    (
-        @MASTER_RUN_ID, @SOURCE_DATABASE, @SOURCE_SCHEMA, @SOURCE_TABLE,
-        @TARGET_DATABASE, @TARGET_SCHEMA, @TARGET_TABLE, 'RUNNING', @STARTED_AT,
-        @WATERMARK_FROM
-    );
+    BEGIN TRY
+    SET @STARTED_AT = GETUTCDATE();
 
-    UPDATE dbo.ETL_INGESTION_CONFIG
-    SET STATUS = 'RUNNING',
-        LAST_MASTER_RUN_ID = @MASTER_RUN_ID,
-        LAST_STARTED_AT = @STARTED_AT,
-        LAST_ERROR_MESSAGE = NULL
+    -- 3. Solo chi ha acquisito il lock legge il watermark aggiornato.
+    IF @LOCK_RESULT >= 0
+    BEGIN
+        SELECT @CURRENT_WATERMARK = WATERMARK
+        FROM dbo.ETL_STAGE_CONFIG
+        WHERE RECID = @CONFIG_RECID;
+
+        -- Rilegge dal giorno precedente per includere le modifiche vicine al confine.
+        SET @WATERMARK_FROM =
+            CASE WHEN @CURRENT_WATERMARK IS NULL THEN NULL
+                 ELSE DATEADD(DAY, -1, CONVERT(DATETIME, CONVERT(DATE, @CURRENT_WATERMARK)))
+            END;
+    END;
+
+    -- 4. Registra anche i tentativi respinti dal lock, senza modificare lo stato
+    -- della configurazione che potrebbe essere ancora elaborata da un'altra sessione.
+    -- STARTED_AT fa parte della chiave del log e DATETIME ha precisione limitata:
+    -- la breve transazione assegna un valore univoco anche ai tentativi simultanei.
+    BEGIN TRANSACTION;
+    SELECT @LOG_STARTED_AT = MAX(STARTED_AT)
+    FROM dbo.ETL_STAGE_LOG WITH (UPDLOCK, HOLDLOCK)
     WHERE SOURCE_DATABASE = @SOURCE_DATABASE
       AND SOURCE_SCHEMA = @SOURCE_SCHEMA
       AND SOURCE_TABLE = @SOURCE_TABLE;
 
-    -- 4. Costruisce la condizione di match dalle chiavi, anche composite.
+    SET @LOG_STARTED_AT =
+        CASE WHEN @LOG_STARTED_AT >= @STARTED_AT THEN DATEADD(MILLISECOND, 3, @LOG_STARTED_AT)
+             ELSE @STARTED_AT
+        END;
+
+    INSERT dbo.ETL_STAGE_LOG
+    (
+        SSIS_RUN_ID, SOURCE_DATABASE, SOURCE_SCHEMA, SOURCE_TABLE,
+        TARGET_DATABASE, TARGET_SCHEMA, TARGET_TABLE, STATUS, STARTED_AT,
+        ENDED_AT, WATERMARK_FROM, ERROR_NUMBER, ERROR_MESSAGE
+    )
+    VALUES
+    (
+        @SSIS_RUN_ID, @SOURCE_DATABASE, @SOURCE_SCHEMA, @SOURCE_TABLE,
+        @TARGET_DATABASE, @TARGET_SCHEMA, @TARGET_TABLE,
+        CASE WHEN @LOCK_RESULT < 0 THEN 'FAILED' ELSE 'RUNNING' END,
+        @LOG_STARTED_AT, CASE WHEN @LOCK_RESULT < 0 THEN @LOG_STARTED_AT ELSE NULL END,
+        @WATERMARK_FROM, CASE WHEN @LOCK_RESULT < 0 THEN 50003 ELSE NULL END,
+        CASE WHEN @LOCK_RESULT < 0
+             THEN 'Il caricamento Landing è già in esecuzione o non è possibile acquisire il lock.'
+             ELSE NULL END
+    );
+    SET @LOG_RECID = SCOPE_IDENTITY();
+    COMMIT TRANSACTION;
+
+    -- Il lock non viene atteso: dopo la scrittura del log si segnala l'errore a SSIS.
+    IF @LOCK_RESULT < 0
+        THROW 50003, N'Il caricamento Landing è già in esecuzione o non è possibile acquisire il lock.', 1;
+
+    UPDATE dbo.ETL_STAGE_CONFIG
+    SET STATUS = 'RUNNING',
+        LAST_SSIS_RUN_ID = @SSIS_RUN_ID,
+        LAST_STARTED_AT = @STARTED_AT,
+        LAST_ERROR_MESSAGE = NULL
+    WHERE RECID = @CONFIG_RECID;
+
+    -- 5. Costruisce la condizione di match dalle chiavi, anche composite.
     -- I nomi sono poi quotati prima di essere usati nel SQL dinamico.
-    BEGIN TRY
     CREATE TABLE #KEY_COLUMNS (COLUMN_NAME SYSNAME NOT NULL);
 
     INSERT #KEY_COLUMNS (COLUMN_NAME)
@@ -165,7 +211,7 @@ BEGIN
         + N'VALUES (' + @SOURCE_COLUMNS + N') '
         + N'OUTPUT $action INTO #MERGE_RESULT (ACTION_NAME);';
 
-        -- 5. MERGE e aggiornamento di configurazione/log sono atomici:
+        -- 6. MERGE e aggiornamento di configurazione/log sono atomici:
         -- un errore annulla le modifiche e lascia invariato il watermark.
         BEGIN TRANSACTION;
 
@@ -174,7 +220,7 @@ BEGIN
             N'@WATERMARK_FROM DATETIME',
             @WATERMARK_FROM = @WATERMARK_FROM;
 
-        -- 6. Calcola i conteggi e usa l'ora UTC d'inizio di questa ingestion
+        -- 7. Calcola i conteggi e usa l'ora UTC d'inizio di questa ingestion
         -- come watermark: questo valore non dipende dalle date dei dati sorgente.
         SELECT
             @ROWS_READ = COUNT_BIG(*),
@@ -186,8 +232,8 @@ BEGIN
 
         SET @ENDED_AT = GETUTCDATE();
 
-        -- 7. Pubblica lo stato COMPLETED e il nuovo watermark solo dopo il MERGE.
-        UPDATE dbo.ETL_INGESTION_CONFIG
+        -- 8. Pubblica lo stato COMPLETED e il nuovo watermark solo dopo il MERGE.
+        UPDATE dbo.ETL_STAGE_CONFIG
         SET WATERMARK = @WATERMARK_TO,
             STATUS = 'COMPLETED',
             LAST_ENDED_AT = @ENDED_AT,
@@ -196,47 +242,59 @@ BEGIN
           AND SOURCE_SCHEMA = @SOURCE_SCHEMA
           AND SOURCE_TABLE = @SOURCE_TABLE;
 
-        UPDATE dbo.ETL_INGESTION_LOG
+        UPDATE dbo.ETL_STAGE_LOG
         SET STATUS = 'COMPLETED',
-            ENDED_AT = @ENDED_AT,
+            ENDED_AT = CASE WHEN @ENDED_AT < @LOG_STARTED_AT THEN @LOG_STARTED_AT ELSE @ENDED_AT END,
             WATERMARK_TO = @WATERMARK_TO,
             ROWS_READ = @ROWS_READ,
             ROWS_INSERTED = @ROWS_INSERTED,
             ROWS_UPDATED = @ROWS_UPDATED
-        WHERE SOURCE_DATABASE = @SOURCE_DATABASE
-          AND SOURCE_SCHEMA = @SOURCE_SCHEMA
-          AND SOURCE_TABLE = @SOURCE_TABLE
-          AND STARTED_AT = @STARTED_AT;
+        WHERE RECID = @LOG_RECID;
 
         COMMIT TRANSACTION;
+
+        -- Il lock di sessione si rilascia esplicitamente dopo il caricamento.
+        EXEC sys.sp_releaseapplock @Resource = @LOCK_RESOURCE, @LockOwner = 'Session';
     END TRY
     BEGIN CATCH
-        -- 8. In caso di errore annulla il MERGE, registra il messaggio e rilancia
-        -- l'errore affinché SSIS possa rilevare il fallimento del worker.
+        -- 9. In caso di errore annulla il MERGE e lascia invariato il watermark.
         IF XACT_STATE() <> 0
             ROLLBACK TRANSACTION;
 
-        SET @ENDED_AT = GETUTCDATE();
-        SET @ERROR_NUMBER = ERROR_NUMBER();
-        SET @ERROR_MESSAGE = CONVERT(VARCHAR(4000), ERROR_MESSAGE());
+        -- Un tentativo senza lock è già stato registrato e non deve cambiare
+        -- lo stato del caricamento che detiene il lock.
+        IF @LOCK_RESULT >= 0
+        BEGIN
+            SET @ENDED_AT = GETUTCDATE();
+            SET @ERROR_NUMBER = ERROR_NUMBER();
+            SET @ERROR_MESSAGE = CONVERT(VARCHAR(4000), ERROR_MESSAGE());
 
-        UPDATE dbo.ETL_INGESTION_CONFIG
-        SET STATUS = 'FAILED',
-            LAST_ENDED_AT = @ENDED_AT,
-            LAST_ERROR_MESSAGE = @ERROR_MESSAGE
-        WHERE SOURCE_DATABASE = @SOURCE_DATABASE
-          AND SOURCE_SCHEMA = @SOURCE_SCHEMA
-          AND SOURCE_TABLE = @SOURCE_TABLE;
+            -- Se anche la registrazione dell'errore fallisce, il lock va comunque rilasciato.
+            BEGIN TRY
+                IF @LOG_RECID IS NOT NULL
+                BEGIN
+                    UPDATE dbo.ETL_STAGE_CONFIG
+                    SET STATUS = 'FAILED',
+                        LAST_ENDED_AT = @ENDED_AT,
+                        LAST_ERROR_MESSAGE = @ERROR_MESSAGE
+                    WHERE RECID = @CONFIG_RECID;
 
-        UPDATE dbo.ETL_INGESTION_LOG
-        SET STATUS = 'FAILED',
-            ENDED_AT = @ENDED_AT,
-            ERROR_NUMBER = @ERROR_NUMBER,
-            ERROR_MESSAGE = @ERROR_MESSAGE
-        WHERE SOURCE_DATABASE = @SOURCE_DATABASE
-          AND SOURCE_SCHEMA = @SOURCE_SCHEMA
-          AND SOURCE_TABLE = @SOURCE_TABLE
-          AND STARTED_AT = @STARTED_AT;
+                    UPDATE dbo.ETL_STAGE_LOG
+                    SET STATUS = 'FAILED',
+                        ENDED_AT = CASE WHEN @ENDED_AT < @LOG_STARTED_AT THEN @LOG_STARTED_AT ELSE @ENDED_AT END,
+                        ERROR_NUMBER = @ERROR_NUMBER,
+                        ERROR_MESSAGE = @ERROR_MESSAGE
+                    WHERE RECID = @LOG_RECID;
+                END;
+            END TRY
+            BEGIN CATCH
+                EXEC sys.sp_releaseapplock @Resource = @LOCK_RESOURCE, @LockOwner = 'Session';
+                THROW;
+            END CATCH;
+
+            -- Rilascia il lock prima di rilanciare l'errore al chiamante SSIS.
+            EXEC sys.sp_releaseapplock @Resource = @LOCK_RESOURCE, @LockOwner = 'Session';
+        END;
 
         THROW;
     END CATCH;

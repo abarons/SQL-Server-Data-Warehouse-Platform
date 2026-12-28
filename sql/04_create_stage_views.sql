@@ -1,4 +1,5 @@
-USE ERP_LANDING;
+-- Crea le viste Stage usate come sorgente per le dimensioni e la fact DWH.
+USE BI_L0_STAGE;
 GO
 
 SET ANSI_NULLS ON;
@@ -10,7 +11,7 @@ GO
 -- La chiave della dimensione è il codice business della sorgente.
 -- La vista mantiene anche il codice esplicito, pur avendo lo stesso valore
 -- di ProductKey, e include le anagrafiche inattive o cancellate logicamente.
-CREATE OR ALTER VIEW dbo.vwDimProduct
+CREATE OR ALTER VIEW stg.vwDimProduct
 AS
 SELECT
     P.PRODUCT_CODE AS ProductKey,
@@ -23,13 +24,13 @@ SELECT
     P.MODIFIED_AT AS ModifiedAt,
     P.IS_DELETED AS IsDeleted,
     P.DELETED_AT AS DeletedAt
-FROM dbo.PRODUCT AS P;
+FROM stg.PRODUCT AS P;
 GO
 
 -- ClientKey riprende la chiave business CUSTOMER_CODE.
 -- Non si filtrano le anagrafiche inattive o cancellate logicamente,
 -- così i fatti storici possono continuare a riferirsi al cliente.
-CREATE OR ALTER VIEW dbo.vwDimClient
+CREATE OR ALTER VIEW stg.vwDimClient
 AS
 SELECT
     C.CUSTOMER_CODE AS ClientKey,
@@ -43,7 +44,7 @@ SELECT
     C.MODIFIED_AT AS ModifiedAt,
     C.IS_DELETED AS IsDeleted,
     C.DELETED_AT AS DeletedAt
-FROM dbo.CUSTOMER AS C;
+FROM stg.CUSTOMER AS C;
 GO
 
 -- La grana è una riga per riga fattura: la chiave business è composta
@@ -51,10 +52,10 @@ GO
 -- Il timestamp considera sia la riga sia la testata: una modifica alla
 -- testata rende nuovamente selezionabili tutte le righe della fattura.
 -- Il LEFT JOIN conserva eventuali righe orfane e le segnala esplicitamente;
--- il caricamento DWH dovrà gestirle come errore o eccezione, non scartarle.
+-- il caricamento DWH le mantiene con gli attributi di testata mancanti a NULL.
 -- Gli importi della testata non sono esposti come misure, perché si
 -- ripeterebbero su ogni riga e verrebbero conteggiati più volte.
-CREATE OR ALTER VIEW dbo.vwFactSalesInvoice
+CREATE OR ALTER VIEW stg.vwFactSalesInvoice
 AS
 SELECT
     L.SALES_INVOICE_NUMBER AS SalesInvoiceNumber,
@@ -89,7 +90,7 @@ SELECT
         BIT,
         CASE WHEN H.SALES_INVOICE_NUMBER IS NULL THEN 1 ELSE 0 END
     ) AS IsInvoiceHeaderMissing
-FROM dbo.SALES_INVOICE_LINE AS L
-LEFT JOIN dbo.SALES_INVOICE_HEADER AS H
+FROM stg.SALES_INVOICE_LINE AS L
+LEFT JOIN stg.SALES_INVOICE_HEADER AS H
     ON H.SALES_INVOICE_NUMBER = L.SALES_INVOICE_NUMBER;
 GO
