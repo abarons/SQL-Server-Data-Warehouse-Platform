@@ -12,8 +12,8 @@
   DTS:ObjectName="ETL_STAGE"
   DTS:PackageType="5"
   DTS:ProtectionLevel="0"
-  DTS:VersionBuild="13"
-  DTS:VersionGUID="{A4DCA3BD-2032-4B36-818D-1BB5DFFCF564}">
+  DTS:VersionBuild="14"
+  DTS:VersionGUID="{AE09317F-4FD7-41EE-B0BD-37A404634EEA}">
   <DTS:Property
     DTS:Name="PackageFormatVersion">8</DTS:Property>
   <DTS:ConnectionManagers>
@@ -68,36 +68,6 @@
     </DTS:Variable>
     <DTS:Variable
       DTS:CreationName=""
-      DTS:DTSID="{80D179CB-0279-41DA-A8D2-E72F8C0DF7F0}"
-      DTS:IncludeInDebugDump="6789"
-      DTS:Namespace="User"
-      DTS:ObjectName="StageRows">
-      <DTS:VariableValue
-        DTS:DataSubType="ManagedSerializable"
-        DTS:DataType="13">
-        <SOAP-ENV:Envelope xmlns:clr="http://schemas.microsoft.com/soap/encoding/clr/1.0" xmlns:SOAP-ENC="http://schemas.xmlsoap.org/soap/encoding/" xmlns:SOAP-ENV="http://schemas.xmlsoap.org/soap/envelope/" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
-          SOAP-ENV:encodingStyle="http://schemas.xmlsoap.org/soap/encoding/">
-          <SOAP-ENV:Body>
-            <xsd:anyType
-              id="ref-1"></xsd:anyType>
-          </SOAP-ENV:Body>
-        </SOAP-ENV:Envelope>
-      </DTS:VariableValue>
-    </DTS:Variable>
-    <DTS:Variable
-      DTS:CreationName=""
-      DTS:DTSID="{E8E75C76-F733-47D9-8E1B-E8F3844A49DA}"
-      DTS:EvaluateAsExpression="True"
-      DTS:Expression="REPLACE(REPLACE(@[System::ExecutionInstanceGUID], &quot;{&quot;, &quot;&quot;), &quot;}&quot;, &quot;&quot;)"
-      DTS:IncludeInDebugDump="2345"
-      DTS:Namespace="User"
-      DTS:ObjectName="SsisRunId"
-      DTS:ReadOnly="True">
-      <DTS:VariableValue
-        DTS:DataType="8">{0AA8EB48-972B-44AB-8BD8-6603E6256177}</DTS:VariableValue>
-    </DTS:Variable>
-    <DTS:Variable
-      DTS:CreationName=""
       DTS:DTSID="{D7D78D8B-9343-4276-8DD5-54A7F2B26B0E}"
       DTS:IncludeInDebugDump="2345"
       DTS:Namespace="User"
@@ -125,6 +95,36 @@
       <DTS:VariableValue
         DTS:DataType="8"
         xml:space="preserve"></DTS:VariableValue>
+    </DTS:Variable>
+    <DTS:Variable
+      DTS:CreationName=""
+      DTS:DTSID="{E8E75C76-F733-47D9-8E1B-E8F3844A49DA}"
+      DTS:EvaluateAsExpression="True"
+      DTS:Expression="REPLACE(REPLACE(@[System::ExecutionInstanceGUID], &quot;{&quot;, &quot;&quot;), &quot;}&quot;, &quot;&quot;)"
+      DTS:IncludeInDebugDump="2345"
+      DTS:Namespace="User"
+      DTS:ObjectName="SsisRunId"
+      DTS:ReadOnly="True">
+      <DTS:VariableValue
+        DTS:DataType="8">22F83C44-2517-467E-8A52-ACB05A44D14E</DTS:VariableValue>
+    </DTS:Variable>
+    <DTS:Variable
+      DTS:CreationName=""
+      DTS:DTSID="{80D179CB-0279-41DA-A8D2-E72F8C0DF7F0}"
+      DTS:IncludeInDebugDump="6789"
+      DTS:Namespace="User"
+      DTS:ObjectName="StageRows">
+      <DTS:VariableValue
+        DTS:DataSubType="ManagedSerializable"
+        DTS:DataType="13">
+        <SOAP-ENV:Envelope xmlns:clr="http://schemas.microsoft.com/soap/encoding/clr/1.0" xmlns:SOAP-ENC="http://schemas.xmlsoap.org/soap/encoding/" xmlns:SOAP-ENV="http://schemas.xmlsoap.org/soap/envelope/" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+          SOAP-ENV:encodingStyle="http://schemas.xmlsoap.org/soap/encoding/">
+          <SOAP-ENV:Body>
+            <xsd:anyType
+              id="ref-1"></xsd:anyType>
+          </SOAP-ENV:Body>
+        </SOAP-ENV:Envelope>
+      </DTS:VariableValue>
     </DTS:Variable>
   </DTS:Variables>
   <DTS:Executables>
@@ -384,7 +384,7 @@
           PanelSize="268,433.6"
           Size="268,476.8"
           Id="Package\MAIN"
-          TopLeft="179.785714656723,47.5588234925455" />
+          TopLeft="171.928571782854,91.8882352331208" />
       </GraphLayout>
     </LayoutInfo>
   </Package>

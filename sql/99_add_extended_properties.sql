@@ -1,7 +1,8 @@
 USE master;
 GO
 
--- Questo script documenta in italiano gli oggetti ERP, Stage e Control previsti.
+-- Questo script documenta in italiano gli oggetti ERP, Stage e Control previsti
+-- e le viste DWH destinate ai report.
 -- Le descrizioni sono registrate come MS_Description e possono essere aggiornate
 -- rieseguendo lo script dopo una modifica del modello.
 
@@ -110,6 +111,73 @@ VALUES
     ('vwFactSalesInvoice', 'SourceModifiedAt', N'Data e ora UTC più recente tra le modifiche della testata e della riga fattura; supporta l''estrazione incrementale.'),
     ('vwFactSalesInvoice', 'IsDeleted', N'Indica se la riga o la relativa testata è stata cancellata logicamente nella sorgente.'),
     ('vwFactSalesInvoice', 'IsInvoiceHeaderMissing', N'Indica che la riga fattura non trova la relativa testata; consente di rilevare dati orfani.');
+
+-- Descrizioni delle viste DWH e corrispondenza tra le colonne di report e Stage.
+-- Le colonne con lo stesso significato riutilizzano la descrizione della vista Stage.
+CREATE TABLE #DWH_VIEW_DESCRIPTIONS
+(
+    VIEW_NAME SYSNAME NOT NULL PRIMARY KEY,
+    DESCRIPTION NVARCHAR(1000) NOT NULL
+);
+
+INSERT #DWH_VIEW_DESCRIPTIONS (VIEW_NAME, DESCRIPTION)
+VALUES
+    ('vwDimProduct', N'Vista per i report sugli attributi della dimensione prodotto materializzata.'),
+    ('vwDimClient', N'Vista per i report sugli attributi della dimensione cliente materializzata.'),
+    ('vwFactSalesInvoice', N'Vista per i report sulle righe fattura materializzate e sulle relative misure.');
+
+CREATE TABLE #DWH_VIEW_COLUMN_MAP
+(
+    VIEW_NAME SYSNAME NOT NULL,
+    COLUMN_NAME SYSNAME NOT NULL,
+    STAGE_COLUMN_NAME SYSNAME NOT NULL,
+    PRIMARY KEY (VIEW_NAME, COLUMN_NAME)
+);
+
+INSERT #DWH_VIEW_COLUMN_MAP (VIEW_NAME, COLUMN_NAME, STAGE_COLUMN_NAME)
+VALUES
+    ('vwDimProduct', 'Product Key', 'ProductKey'),
+    ('vwDimProduct', 'Product Code', 'ProductCode'),
+    ('vwDimProduct', 'Product Description', 'ProductDescription'),
+    ('vwDimProduct', 'Brand Description', 'BrandDescription'),
+    ('vwDimProduct', 'Unit Of Measure Code', 'UnitOfMeasureCode'),
+    ('vwDimProduct', 'Is Active', 'IsActive'),
+    ('vwDimProduct', 'Created At', 'CreatedAt'),
+    ('vwDimProduct', 'Modified At', 'ModifiedAt'),
+    ('vwDimProduct', 'Is Deleted', 'IsDeleted'),
+    ('vwDimProduct', 'Deleted At', 'DeletedAt'),
+    ('vwDimClient', 'Client Key', 'ClientKey'),
+    ('vwDimClient', 'Customer Code', 'CustomerCode'),
+    ('vwDimClient', 'Customer Description', 'CustomerDescription'),
+    ('vwDimClient', 'Customer Type', 'CustomerType'),
+    ('vwDimClient', 'Country Code', 'CountryCode'),
+    ('vwDimClient', 'City Description', 'CityDescription'),
+    ('vwDimClient', 'Is Active', 'IsActive'),
+    ('vwDimClient', 'Created At', 'CreatedAt'),
+    ('vwDimClient', 'Modified At', 'ModifiedAt'),
+    ('vwDimClient', 'Is Deleted', 'IsDeleted'),
+    ('vwDimClient', 'Deleted At', 'DeletedAt'),
+    ('vwFactSalesInvoice', 'Sales Invoice Number', 'SalesInvoiceNumber'),
+    ('vwFactSalesInvoice', 'Sales Invoice Line Number', 'SalesInvoiceLineNumber'),
+    ('vwFactSalesInvoice', 'Client Key', 'ClientKey'),
+    ('vwFactSalesInvoice', 'Product Key', 'ProductKey'),
+    ('vwFactSalesInvoice', 'Sales Shipment Number', 'SalesShipmentNumber'),
+    ('vwFactSalesInvoice', 'Sales Shipment Line Number', 'SalesShipmentLineNumber'),
+    ('vwFactSalesInvoice', 'Invoice Date', 'InvoiceDate'),
+    ('vwFactSalesInvoice', 'Store Code', 'StoreCode'),
+    ('vwFactSalesInvoice', 'Currency Code', 'CurrencyCode'),
+    ('vwFactSalesInvoice', 'Document Status', 'DocumentStatus'),
+    ('vwFactSalesInvoice', 'Invoiced Quantity', 'InvoicedQuantity'),
+    ('vwFactSalesInvoice', 'Unit Of Measure Code', 'UnitOfMeasureCode'),
+    ('vwFactSalesInvoice', 'Unit Price', 'UnitPrice'),
+    ('vwFactSalesInvoice', 'Discount Percent', 'DiscountPercent'),
+    ('vwFactSalesInvoice', 'Net Line Amount', 'NetLineAmount'),
+    ('vwFactSalesInvoice', 'Tax Rate Percent', 'TaxRatePercent'),
+    ('vwFactSalesInvoice', 'Tax Amount', 'TaxAmount'),
+    ('vwFactSalesInvoice', 'Gross Line Amount', 'GrossLineAmount'),
+    ('vwFactSalesInvoice', 'Source Modified At', 'SourceModifiedAt'),
+    ('vwFactSalesInvoice', 'Is Deleted', 'IsDeleted'),
+    ('vwFactSalesInvoice', 'Is Invoice Header Missing', 'IsInvoiceHeaderMissing');
 
 -- 2. Dizionario dei nomi colonna condiviso da ERP, Landing e Control.
 CREATE TABLE #COLUMN_DESCRIPTIONS
@@ -567,6 +635,68 @@ INNER JOIN BI_L0_STAGE.sys.schemas AS S
 INNER JOIN BI_L0_STAGE.sys.columns AS C
     ON C.object_id = V.object_id
    AND C.name = D.COLUMN_NAME;
+
+-- Verifica le viste DWH e le rispettive colonne prima di accodare le proprietà.
+IF EXISTS
+(
+    SELECT 1
+    FROM #DWH_VIEW_DESCRIPTIONS AS D
+    LEFT JOIN BI_L1_DWH.sys.views AS V
+        ON V.name = D.VIEW_NAME
+       AND V.schema_id = (SELECT schema_id FROM BI_L1_DWH.sys.schemas WHERE name = 'dbo')
+    WHERE V.object_id IS NULL
+)
+    THROW 51008, N'Manca una o più viste DWH previste dal dizionario delle descrizioni.', 1;
+
+IF EXISTS
+(
+    SELECT 1
+    FROM #DWH_VIEW_DESCRIPTIONS AS D
+    INNER JOIN BI_L1_DWH.sys.views AS V
+        ON V.name = D.VIEW_NAME
+       AND V.schema_id = (SELECT schema_id FROM BI_L1_DWH.sys.schemas WHERE name = 'dbo')
+    INNER JOIN BI_L1_DWH.sys.columns AS C ON C.object_id = V.object_id
+    LEFT JOIN #DWH_VIEW_COLUMN_MAP AS M
+        ON M.VIEW_NAME = V.name AND M.COLUMN_NAME = C.name
+    WHERE M.COLUMN_NAME IS NULL
+)
+    THROW 51009, N'Manca una descrizione italiana per una o più colonne delle viste DWH.', 1;
+
+IF EXISTS
+(
+    SELECT 1
+    FROM #DWH_VIEW_COLUMN_MAP AS M
+    LEFT JOIN #DWH_VIEW_DESCRIPTIONS AS VD ON VD.VIEW_NAME = M.VIEW_NAME
+    LEFT JOIN #VIEW_COLUMN_DESCRIPTIONS AS SD
+        ON SD.VIEW_NAME = M.VIEW_NAME AND SD.COLUMN_NAME = M.STAGE_COLUMN_NAME
+    LEFT JOIN BI_L1_DWH.sys.views AS V
+        ON V.name = M.VIEW_NAME
+       AND V.schema_id = (SELECT schema_id FROM BI_L1_DWH.sys.schemas WHERE name = 'dbo')
+    LEFT JOIN BI_L1_DWH.sys.columns AS C
+        ON C.object_id = V.object_id AND C.name = M.COLUMN_NAME
+    WHERE VD.VIEW_NAME IS NULL OR SD.COLUMN_NAME IS NULL OR C.column_id IS NULL
+)
+    THROW 51010, N'Il dizionario DWH contiene una vista, una colonna o una descrizione Stage inesistente.', 1;
+
+INSERT #PROPERTY_QUEUE
+(
+    DATABASE_NAME, LEVEL0_TYPE, LEVEL0_NAME,
+    LEVEL1_TYPE, LEVEL1_NAME, LEVEL2_TYPE, LEVEL2_NAME, DESCRIPTION
+)
+SELECT 'BI_L1_DWH', 'SCHEMA', 'dbo', 'VIEW', D.VIEW_NAME, NULL, NULL, D.DESCRIPTION
+FROM #DWH_VIEW_DESCRIPTIONS AS D;
+
+INSERT #PROPERTY_QUEUE
+(
+    DATABASE_NAME, LEVEL0_TYPE, LEVEL0_NAME,
+    LEVEL1_TYPE, LEVEL1_NAME, LEVEL2_TYPE, LEVEL2_NAME, DESCRIPTION
+)
+SELECT
+    'BI_L1_DWH', 'SCHEMA', 'dbo', 'VIEW', M.VIEW_NAME, 'COLUMN', M.COLUMN_NAME,
+    REPLACE(REPLACE(SD.DESCRIPTION, 'ProductKey', 'Product Key'), 'ClientKey', 'Client Key')
+FROM #DWH_VIEW_COLUMN_MAP AS M
+INNER JOIN #VIEW_COLUMN_DESCRIPTIONS AS SD
+    ON SD.VIEW_NAME = M.VIEW_NAME AND SD.COLUMN_NAME = M.STAGE_COLUMN_NAME;
 
 -- 8. Aggiunge la descrizione della stored procedure e di tutti i suoi parametri.
 INSERT #PROPERTY_QUEUE

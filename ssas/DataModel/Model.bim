@@ -1,0 +1,327 @@
+{
+  "name": "SemanticModel",
+  "compatibilityLevel": 1700,
+  "model": {
+    "culture": "it-IT",
+    "dataSources": [
+      {
+        "type": "structured",
+        "name": "SQL/localhost;BI_L1_DWH",
+        "connectionDetails": {
+          "protocol": "tds",
+          "address": {
+            "server": "localhost",
+            "database": "BI_L1_DWH"
+          },
+          "authentication": null,
+          "query": null
+        },
+        "credential": {
+          "AuthenticationKind": "Windows",
+          "Username": "administrator",
+          "EncryptConnection": false
+        }
+      }
+    ],
+    "tables": [
+      {
+        "name": "Client",
+        "columns": [
+          {
+            "name": "Client Key",
+            "dataType": "string",
+            "sourceColumn": "Client Key"
+          },
+          {
+            "name": "Customer Code",
+            "dataType": "string",
+            "sourceColumn": "Customer Code"
+          },
+          {
+            "name": "Customer Description",
+            "dataType": "string",
+            "sourceColumn": "Customer Description"
+          },
+          {
+            "name": "Customer Type",
+            "dataType": "string",
+            "sourceColumn": "Customer Type"
+          },
+          {
+            "name": "Country Code",
+            "dataType": "string",
+            "sourceColumn": "Country Code"
+          },
+          {
+            "name": "City Description",
+            "dataType": "string",
+            "sourceColumn": "City Description"
+          },
+          {
+            "name": "Is Active",
+            "dataType": "boolean",
+            "sourceColumn": "Is Active"
+          },
+          {
+            "name": "Created At",
+            "dataType": "dateTime",
+            "sourceColumn": "Created At"
+          },
+          {
+            "name": "Modified At",
+            "dataType": "dateTime",
+            "sourceColumn": "Modified At"
+          },
+          {
+            "name": "Is Deleted",
+            "dataType": "boolean",
+            "sourceColumn": "Is Deleted"
+          },
+          {
+            "name": "Deleted At",
+            "dataType": "dateTime",
+            "sourceColumn": "Deleted At"
+          }
+        ],
+        "partitions": [
+          {
+            "name": "Partition",
+            "dataView": "full",
+            "source": {
+              "type": "m",
+              "expression": [
+                "let",
+                "    Source = #\"SQL/localhost;BI_L1_DWH\",",
+                "    dbo_vwDimClient = Source{[Schema=\"dbo\",Item=\"vwDimClient\"]}[Data]",
+                "in",
+                "    dbo_vwDimClient"
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "name": "Product",
+        "columns": [
+          {
+            "name": "Product Key",
+            "dataType": "string",
+            "sourceColumn": "Product Key"
+          },
+          {
+            "name": "Product Code",
+            "dataType": "string",
+            "sourceColumn": "Product Code"
+          },
+          {
+            "name": "Product Description",
+            "dataType": "string",
+            "sourceColumn": "Product Description"
+          },
+          {
+            "name": "Brand Description",
+            "dataType": "string",
+            "sourceColumn": "Brand Description"
+          },
+          {
+            "name": "Unit Of Measure Code",
+            "dataType": "string",
+            "sourceColumn": "Unit Of Measure Code"
+          },
+          {
+            "name": "Is Active",
+            "dataType": "boolean",
+            "sourceColumn": "Is Active"
+          },
+          {
+            "name": "Created At",
+            "dataType": "dateTime",
+            "sourceColumn": "Created At"
+          },
+          {
+            "name": "Modified At",
+            "dataType": "dateTime",
+            "sourceColumn": "Modified At"
+          },
+          {
+            "name": "Is Deleted",
+            "dataType": "boolean",
+            "sourceColumn": "Is Deleted"
+          },
+          {
+            "name": "Deleted At",
+            "dataType": "dateTime",
+            "sourceColumn": "Deleted At"
+          }
+        ],
+        "partitions": [
+          {
+            "name": "Partition",
+            "dataView": "full",
+            "source": {
+              "type": "m",
+              "expression": [
+                "let",
+                "    Source = #\"SQL/localhost;BI_L1_DWH\",",
+                "    dbo_vwDimProduct = Source{[Schema=\"dbo\",Item=\"vwDimProduct\"]}[Data]",
+                "in",
+                "    dbo_vwDimProduct"
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "name": "Sales Invoice",
+        "columns": [
+          {
+            "name": "Sales Invoice Number",
+            "dataType": "string",
+            "sourceColumn": "Sales Invoice Number"
+          },
+          {
+            "name": "Sales Invoice Line Number",
+            "dataType": "int64",
+            "sourceColumn": "Sales Invoice Line Number"
+          },
+          {
+            "name": "Client Key",
+            "dataType": "string",
+            "isHidden": true,
+            "sourceColumn": "Client Key"
+          },
+          {
+            "name": "Product Key",
+            "dataType": "string",
+            "isHidden": true,
+            "sourceColumn": "Product Key"
+          },
+          {
+            "name": "Sales Shipment Number",
+            "dataType": "string",
+            "sourceColumn": "Sales Shipment Number"
+          },
+          {
+            "name": "Sales Shipment Line Number",
+            "dataType": "int64",
+            "sourceColumn": "Sales Shipment Line Number"
+          },
+          {
+            "name": "Invoice Date",
+            "dataType": "dateTime",
+            "sourceColumn": "Invoice Date"
+          },
+          {
+            "name": "Store Code",
+            "dataType": "string",
+            "sourceColumn": "Store Code"
+          },
+          {
+            "name": "Currency Code",
+            "dataType": "string",
+            "sourceColumn": "Currency Code"
+          },
+          {
+            "name": "Document Status",
+            "dataType": "string",
+            "sourceColumn": "Document Status"
+          },
+          {
+            "name": "Invoiced Quantity",
+            "dataType": "double",
+            "sourceColumn": "Invoiced Quantity"
+          },
+          {
+            "name": "Unit Of Measure Code",
+            "dataType": "string",
+            "sourceColumn": "Unit Of Measure Code"
+          },
+          {
+            "name": "Unit Price",
+            "dataType": "double",
+            "sourceColumn": "Unit Price"
+          },
+          {
+            "name": "Discount Percent",
+            "dataType": "double",
+            "sourceColumn": "Discount Percent"
+          },
+          {
+            "name": "Net Line Amount",
+            "dataType": "double",
+            "sourceColumn": "Net Line Amount"
+          },
+          {
+            "name": "Tax Rate Percent",
+            "dataType": "double",
+            "sourceColumn": "Tax Rate Percent"
+          },
+          {
+            "name": "Tax Amount",
+            "dataType": "double",
+            "sourceColumn": "Tax Amount"
+          },
+          {
+            "name": "Gross Line Amount",
+            "dataType": "double",
+            "sourceColumn": "Gross Line Amount"
+          },
+          {
+            "name": "Source Modified At",
+            "dataType": "dateTime",
+            "sourceColumn": "Source Modified At"
+          },
+          {
+            "name": "Is Deleted",
+            "dataType": "boolean",
+            "sourceColumn": "Is Deleted"
+          },
+          {
+            "name": "Is Invoice Header Missing",
+            "dataType": "boolean",
+            "sourceColumn": "Is Invoice Header Missing"
+          }
+        ],
+        "partitions": [
+          {
+            "name": "Partition",
+            "dataView": "full",
+            "source": {
+              "type": "m",
+              "expression": [
+                "let",
+                "    Source = #\"SQL/localhost;BI_L1_DWH\",",
+                "    dbo_vwFactSalesInvoice = Source{[Schema=\"dbo\",Item=\"vwFactSalesInvoice\"]}[Data]",
+                "in",
+                "    dbo_vwFactSalesInvoice"
+              ]
+            }
+          }
+        ]
+      }
+    ],
+    "relationships": [
+      {
+        "name": "0edab906-22c2-4a0a-a494-5b3343b6dc36",
+        "fromTable": "Sales Invoice",
+        "fromColumn": "Client Key",
+        "toTable": "Client",
+        "toColumn": "Client Key"
+      },
+      {
+        "name": "59ef1d09-5260-4ec2-8a97-2cf928095c65",
+        "fromTable": "Sales Invoice",
+        "fromColumn": "Product Key",
+        "toTable": "Product",
+        "toColumn": "Product Key"
+      }
+    ],
+    "annotations": [
+      {
+        "name": "ClientCompatibilityLevel",
+        "value": "800"
+      }
+    ]
+  },
+  "id": "SemanticModel"
+}
